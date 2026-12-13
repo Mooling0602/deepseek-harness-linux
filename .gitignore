@@ -4,3 +4,7 @@ result-*
 
 .tmp/
 .tmp-*/
+
+# native packaging scratch
+package/.work/
+package/out/

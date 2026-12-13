@@ -1,0 +1,160 @@
+name: Linux packages
+
+# Build the self-contained Desktop payload once, then package it natively on
+# each target distribution: the deb job runs in Debian, the rpm job in Fedora
+# and the pacman job in Arch. No Nix is involved. This workflow is manual
+# only: releases are published by hand, so it never runs on tags.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: linux-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payload:
+    name: Build application payload
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Enable corepack
+        run: corepack enable
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: |
+            package/.work/pnpm-store
+            package/.work/corepack
+          key: pnpm-${{ hashFiles('package/common/version.json') }}-${{ runner.os }}
+      - name: Build application payload
+        run: package/common/build-app.sh
+      - name: Upload payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload
+          path: package/out/linux-unpacked
+          compression-level: 0
+
+  deb:
+    name: Debian package
+    needs: payload
+    runs-on: ubuntu-24.04
+    container: debian:12
+    steps:
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git dpkg-dev
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: payload
+      - name: Build .deb
+        run: |
+          app=payload/linux-unpacked
+          [ -x "$app/deepseek-harness" ] || app=payload
+          bash package/deb/build.sh "$app" package/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: package/out/*.deb
+
+  rpm:
+    name: Fedora package
+    needs: payload
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - name: Install packaging tools
+        run: |
+          dnf install -y --setopt=install_weak_deps=False git rpm-build ca-certificates
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: payload
+      - name: Build .rpm
+        run: |
+          app=payload/linux-unpacked
+          [ -x "$app/deepseek-harness" ] || app=payload
+          bash package/rpm/build.sh "$app" package/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: package/out/*.rpm
+
+  pacman:
+    name: Arch package
+    needs: payload
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Install packaging tools
+        run: |
+          pacman -Sy --noconfirm --needed libarchive zstd git ca-certificates
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: payload
+      - name: Build .pkg.tar.zst
+        run: |
+          app=payload/linux-unpacked
+          [ -x "$app/deepseek-harness" ] || app=payload
+          bash package/pacman/build.sh "$app" package/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacman
+          path: package/out/*.pkg.tar.zst
+
+  appimage:
+    name: AppImage
+    needs: payload
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends zstd
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: payload
+      - name: Build AppImage
+        run: |
+          app=payload/linux-unpacked
+          [ -x "$app/deepseek-harness" ] || app=payload
+          bash package/appimage/build.sh "$app" package/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: package/out/*.AppImage
+
+  tarball:
+    name: Tarball
+    needs: payload
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends zstd
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payload
+          path: payload
+      - name: Build .tar.zst
+        run: |
+          app=payload/linux-unpacked
+          [ -x "$app/deepseek-harness" ] || app=payload
+          bash package/tarball/build.sh "$app" package/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarball
+          path: package/out/*.tar.zst

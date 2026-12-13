@@ -1,0 +1,63 @@
+# Distribution packages
+
+These scripts package DeepSeek Harness for Linux distributions, without Nix. They produce the same self-contained Desktop application the official release ships: Electron, plus pinned Node.js, pnpm and Python runtimes inside the payload, so nothing has to be installed into the host except the X11/Wayland libraries Electron links against.
+
+The work is split in two stages. `package/common/build-app.sh` builds one portable application directory from the pinned upstream source; each `package/<format>/build.sh` turns that directory into a native package.
+
+## Quick start
+
+```console
+# 1. Build the application payload (once per version, ~15 minutes, network access)
+package/common/build-app.sh
+
+# 2. Package it (run on the distribution that consumes it)
+package/deb/build.sh       # package/out/deepseek-harness_<version>_amd64.deb
+package/rpm/build.sh       # package/out/deepseek-harness-<version>-<release>.x86_64.rpm
+package/pacman/build.sh    # package/out/deepseek-harness-<version>-1-x86_64.pkg.tar.zst
+package/appimage/build.sh  # package/out/DeepSeek-Harness-<version>-x86_64.AppImage
+package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-x64.tar.zst
+```
+
+Each packaging script takes optional `<app-dir>` and `<output-dir>` arguments and defaults to `package/out/linux-unpacked` and `package/out`.
+
+Build requirements for stage 1: Linux x86_64, Node.js 24 with corepack, `curl`, `tar`, about 10 GB free disk space and network access. The upstream pipeline downloads the pinned Electron and Python/Node runtime archives from their release feeds; the sources themselves are verified against `package/common/version.json`.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `package/common/build-app.sh` | Fetch, build and assemble `package/out/linux-unpacked` |
+| `package/common/stage-tree.sh` | Lay out the payload at `/opt/deepseek-harness` for the package managers |
+| `package/common/host-cli-patch.mjs` | Teach the packaged Host CLI where the unpacked runtime lives |
+| `package/deb/` | Debian/Ubuntu `dpkg-deb` recipe |
+| `package/rpm/` | Fedora/RHEL `rpmbuild` recipe |
+| `package/pacman/` | Arch `pacman` archive recipe |
+| `package/appimage/` | AppImage recipe with a pinned `appimagetool` |
+| `package/tarball/` | Portable `.tar.zst` with `install.sh`/`uninstall.sh` |
+
+`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once on Ubuntu, then each format is built inside its distribution (Debian, Fedora, Arch containers). It only runs on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
+
+## What gets installed
+
+The deb, rpm and pacman packages share one layout: the application under `/opt/deepseek-harness`, a `/usr/bin/deepseek-harness` symlink, a desktop entry in `/usr/share/applications` and the icon in `/usr/share/icons/hicolor/512x512/apps`. `chrome-sandbox` keeps mode 4755 so Electron's setuid sandbox works on distributions that restrict unprivileged user namespaces.
+
+The AppImage bundles the same tree and runs from anywhere. The tarball unpacks to a directory with `install.sh` and `uninstall.sh`; it installs to the same `/opt` layout unless `PREFIX` is set. Neither format can declare dependencies, so install the Computer Use requirements by hand: `python3` with dbus, GObject, Pillow and pywayland bindings, plus `grim`, `sway`, `dbus`, `gst-launch-1.0` with the PipeWire plugin, `rsvg-convert`, `at-spi2-core` and a desktop portal.
+
+Debian 12 does not ship `python3-pywayland`, so the deb treats it as a `Recommends`: the package installs everywhere, and the wlroots virtual-pointer channel (used by the virtual screen's input) reports itself unavailable only on that release. Debian 13, Ubuntu 24.04 and later, Fedora and Arch provide it and pull it in automatically. X11 and uinput input keep working without it.
+
+Package versions follow the upstream version: `0.3.0-rc.1` becomes `0.3.0rc1` for Arch and `0.3.0` with a pre-release `Release:` suffix for RPM; the Debian package keeps the literal upstream version.
+
+## The Linux patches
+
+`build-app.sh` applies the behaviour patches from `src/` to the assembled payload, exactly as the Nix packages do:
+
+- `desktop-shell-patch.mjs`: tray icon, background-close notice, hidden-by-default menu bar and clean signal shutdown on Linux.
+- `desktop-window-glass.mjs`: the translucent window and glass styling the upstream shell implements for macOS only.
+- `desktop-menu-locale.mjs`: localized Edit and context menus on Linux.
+- `desktop-cua-linux.mjs` (with `package/common/cua-linux.mjs`): the Linux Computer Use backend from [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) is wired into the bundled CUA bundle, sharing one compatibility-patched `dsh-cua` provider with the official ui-cua plugin. The backend's Python and AT-SPI/compositor tools are declared as package dependencies instead of being bundled.
+
+The scripts fail the build when the upstream bundle no longer matches the anchors they were written against, so an upstream bump cannot silently drop a behaviour.
+
+## Updating
+
+`package/common/version.json` pins the upstream revision, its source archive checksum, the pnpm version and (for the Nix packages) the revision metadata. Update that file, then rebuild; the build fails cleanly if a patch anchor moved.

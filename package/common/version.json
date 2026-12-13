@@ -1,0 +1,9 @@
+{
+  "version": "0.3.0-rc.1",
+  "rev": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "srcSha256": "1aab073c551afc35684f62baa29a0c4a12b51992baf674c36cfbecefdef50505",
+  "pnpmVersion": "11.28.5",
+  "nodeVersion": "24.22.3",
+  "cuaRev": "35c3d68335a99ac8fbb499bb83a55ea882524374",
+  "cuaSha256": "721c67b08275cca6900fb2f257133e1a8c91c0a3660c783c26f279a440209dfe"
+}

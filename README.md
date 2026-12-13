@@ -15,15 +15,21 @@ Here are applied patches:
 
 ## Distro packaging
 
-Packaging codes is in `package/<format>`. Here are supported formats:
+Packaging code for non-Nix distributions is in `package/<format>`. All formats share one portable payload, built from the pinned upstream source by `package/common/build-app.sh`; each format then packs it natively:
 
-- pacman (`*.pkg.tar.gz` or `*.pkg.tar.xz`)
-- deb (*.deb)
-- rpm (*.rpm)
-- AppImage (*.AppImage)
-- tarball (*.tar.gz, portable)
-- nix (flake.nix at the repository root)
-- and more...
+- deb (`package/deb`, `dpkg-deb`)
+- rpm (`package/rpm`, `rpmbuild`)
+- pacman (`package/pacman`, `*.pkg.tar.zst`)
+- AppImage (`package/appimage`)
+- tarball (`package/tarball`, `*.tar.zst` with `install.sh`)
+- nix (flake at the repository root)
+
+```console
+package/common/build-app.sh   # once
+package/deb/build.sh          # then per format
+```
+
+The `.github/workflows/packages.yml` workflow builds the payload once on Ubuntu and packages it inside Debian, Fedora and Arch containers. It runs on manual dispatch only; releases are published by hand. See [the packaging README](package/README.md).
 
 ## Nix
 
