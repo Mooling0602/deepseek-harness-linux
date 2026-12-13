@@ -53,8 +53,8 @@ let
   # Import the backend's own package expression without import-from-derivation.
   # The provider must come from the same DSH tree as the Desktop Host.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else builtins.fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/202e084e745e9cbfb240fdfa2d1a932bb7ffd76f";
-    sha256 = "sha256-NT+dVtVWoGAvAMWmDjd8Sdn0PATWjW2y8ouqOu42o6E=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/a5be2a912364d1898803a35d74dd49e790a24bbc";
+    sha256 = "sha256-4aVnzm9scKhcwgLULLDnW2Uby5KHvpRs/NqMncTeS/s=";
   };
   # Share one patched instance between the Linux provider and the official
   # ui-cua plugin. Keep relative pnpm links in their original store tree.
