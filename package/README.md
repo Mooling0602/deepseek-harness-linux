@@ -35,7 +35,7 @@ Build requirements for stage 1: Linux x86_64, Node.js 24 with corepack, `curl`, 
 | `package/appimage/` | AppImage recipe with a pinned `appimagetool` |
 | `package/tarball/` | Portable `.tar.zst` with `install.sh`/`uninstall.sh` |
 
-`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once on Ubuntu, then each format is built inside its distribution (Debian, Fedora, Arch containers). It only runs on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
+`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once on Ubuntu, then each format is built inside its distribution (Debian, Fedora, Arch containers). It runs on every push to `main` and on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
 
 ## What gets installed
 

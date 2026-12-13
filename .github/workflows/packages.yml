@@ -2,9 +2,13 @@ name: Linux packages
 
 # Build the self-contained Desktop payload once, then package it natively on
 # each target distribution: the deb job runs in Debian, the rpm job in Fedora
-# and the pacman job in Arch. No Nix is involved. This workflow is manual
-# only: releases are published by hand, so it never runs on tags.
+# and the pacman job in Arch. No Nix is involved. Builds run on every push to
+# main and on manual dispatch; releases are published by hand, so nothing is
+# keyed to tags.
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:

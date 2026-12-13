@@ -29,7 +29,7 @@ package/common/build-app.sh   # once
 package/deb/build.sh          # then per format
 ```
 
-The `.github/workflows/packages.yml` workflow builds the payload once on Ubuntu and packages it inside Debian, Fedora and Arch containers. It runs on manual dispatch only; releases are published by hand. See [the packaging README](package/README.md).
+The `.github/workflows/packages.yml` workflow builds the payload once on Ubuntu and packages it inside Debian, Fedora and Arch containers. It runs on every push to `main` and on manual dispatch; releases are published by hand. See [the packaging README](package/README.md).
 
 ## Nix
 

@@ -35,7 +35,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-x64.ta
 | `package/appimage/` | AppImage 配方，使用固定版本的 `appimagetool` |
 | `package/tarball/` | 带 `install.sh`/`uninstall.sh` 的便携 `.tar.zst` |
 
-`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 在 Ubuntu 上构建一次，随后各格式在对应发行版（Debian、Fedora、Arch 容器）中打包。该 workflow 只支持手动触发，产物作为构建 artifact 上传，发布 Release 仍由人工完成。
+`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 在 Ubuntu 上构建一次，随后各格式在对应发行版（Debian、Fedora、Arch 容器）中打包。每次推送到 `main` 都会自动运行，也支持手动触发；产物作为构建 artifact 上传，发布 Release 仍由人工完成。
 
 ## 安装内容
 
