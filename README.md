@@ -22,5 +22,15 @@ Packaging codes is in `package/<format>`. Here are supported formats:
 - rpm (*.rpm)
 - AppImage (*.AppImage)
 - tarball (*.tar.gz, portable)
-- nix (flake.nix)
+- nix (flake.nix at the repository root)
 - and more...
+
+## Nix
+
+The flake lives at the repository root; the package expressions it exposes are in `package/nix`:
+
+```console
+nix build .#deepseek-harness-desktop
+```
+
+It provides the CLI built from the upstream tag tarball (`deepseek-harness-git`), the npm-tarball variant (`deepseek-harness`) and the Linux desktop application (`deepseek-harness-desktop`). See [its README](package/nix/README.md).
