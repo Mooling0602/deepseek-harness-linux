@@ -31,11 +31,13 @@ jobs:
           key: pnpm-${{ hashFiles('package/common/version.json') }}-${{ runner.os }}
       - name: Build application payload
         run: package/common/build-app.sh
+      - name: Pack payload
+        run: tar -C package/out -czf package/out/payload.tar.gz linux-unpacked
       - name: Upload payload
         uses: actions/upload-artifact@v4
         with:
           name: payload
-          path: package/out/linux-unpacked
+          path: package/out/payload.tar.gz
           compression-level: 0
 
   deb:
@@ -53,11 +55,11 @@ jobs:
         with:
           name: payload
           path: payload
+      - name: Unpack payload
+        run: tar -xzf payload/payload.tar.gz -C payload
       - name: Build .deb
         run: |
-          app=payload/linux-unpacked
-          [ -x "$app/deepseek-harness" ] || app=payload
-          bash package/deb/build.sh "$app" package/out
+          bash package/deb/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
           name: deb
@@ -77,11 +79,11 @@ jobs:
         with:
           name: payload
           path: payload
+      - name: Unpack payload
+        run: tar -xzf payload/payload.tar.gz -C payload
       - name: Build .rpm
         run: |
-          app=payload/linux-unpacked
-          [ -x "$app/deepseek-harness" ] || app=payload
-          bash package/rpm/build.sh "$app" package/out
+          bash package/rpm/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
           name: rpm
@@ -101,11 +103,11 @@ jobs:
         with:
           name: payload
           path: payload
+      - name: Unpack payload
+        run: tar -xzf payload/payload.tar.gz -C payload
       - name: Build .pkg.tar.zst
         run: |
-          app=payload/linux-unpacked
-          [ -x "$app/deepseek-harness" ] || app=payload
-          bash package/pacman/build.sh "$app" package/out
+          bash package/pacman/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
           name: pacman
@@ -116,20 +118,16 @@ jobs:
     needs: payload
     runs-on: ubuntu-24.04
     steps:
-      - name: Install packaging tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends zstd
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: payload
           path: payload
+      - name: Unpack payload
+        run: tar -xzf payload/payload.tar.gz -C payload
       - name: Build AppImage
         run: |
-          app=payload/linux-unpacked
-          [ -x "$app/deepseek-harness" ] || app=payload
-          bash package/appimage/build.sh "$app" package/out
+          bash package/appimage/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
           name: appimage
@@ -140,20 +138,16 @@ jobs:
     needs: payload
     runs-on: ubuntu-24.04
     steps:
-      - name: Install packaging tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends zstd
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: payload
           path: payload
+      - name: Unpack payload
+        run: tar -xzf payload/payload.tar.gz -C payload
       - name: Build .tar.zst
         run: |
-          app=payload/linux-unpacked
-          [ -x "$app/deepseek-harness" ] || app=payload
-          bash package/tarball/build.sh "$app" package/out
+          bash package/tarball/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
           name: tarball
