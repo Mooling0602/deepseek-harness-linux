@@ -42,6 +42,12 @@ mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} "$out"
 
 spec=$topdir/SPECS/deepseek-harness.spec
 cat > "$spec" <<SPEC
+# The bundled Electron runtime and prebuilt addons keep RPATHs from their
+# build machines, so the Fedora rpath check would reject them.
+%global __brp_check_rpaths %{nil}
+# The bundled Python runtime ships scripts with its own shebangs; Fedora's
+# shebang mangling only accepts absolute /usr/bin paths.
+%global __brp_mangle_shebangs %{nil}
 Name: deepseek-harness
 Version: $rpm_version
 Release: $rpm_release
