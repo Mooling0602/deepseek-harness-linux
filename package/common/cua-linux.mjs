@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Wire the Linux Computer Use backend into the assembled Desktop runtime.
 //
-// The upstream package ships the CUA bundle for macOS and Windows only. This
-// script turns the installed copy into a Linux-enabled one, in place:
+// DSH 0.3.0-rc.2 retired the upstream CUA bundle. Computer use is now the
+// built-in ui-cua plugin plus the cua-runtime group inside the dsh-web-app
+// bundle. This script turns the installed copy into a Linux-enabled one, in
+// place:
 //
 //   1. The shared dsh-cua package is patched with the compatibility changes
 //      from the backend repository (compat/apply.mjs) and replaced in the
@@ -10,8 +12,10 @@
 //      patched instance.
 //   2. The backend package (@mooling0602/dsh-cua-linux) is laid out beside the
 //      dsh runtime with its system-facing launcher bin/dsh-cua-atspi.
-//   3. The CUA bundle gains the linux platform, a dependency on the backend and
-//      a cua-linux row in its cordis patch, directly before the ui-cua row.
+//   3. The dsh-web-app bundle admits ui-cua on Linux and gains a dependency on
+//      the backend and a cua-linux row inside cua-runtime, directly after
+//      cua-windows. Computer use stays off until the user enables it in the
+//      built-in plugin settings.
 //
 // Every step fails loudly when upstream moves: a changed bundle manifest, a
 // missing patch anchor or a resolution that no longer finds the backend aborts
@@ -27,6 +31,9 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import {
+  applyCuaLinuxComposition, assertLinuxCuaRows, pluginName, sharedName, webAppName,
+} from '../../src/cua-linux-patch.mjs'
 
 const [appArg, repositoryArg, sourcePackageArg, workArg] = process.argv.slice(2)
 if (appArg === undefined || repositoryArg === undefined || sourcePackageArg === undefined || workArg === undefined) {
@@ -38,18 +45,15 @@ const repository = resolve(repositoryArg)
 const sourcePackage = resolve(sourcePackageArg)
 const work = resolve(workArg)
 
-const bundleName = '@deepseek-ai/dsh-cua-bundle'
-const pluginName = '@mooling0602/dsh-cua-linux'
-const sharedName = '@deepseek-ai/dsh-cua'
 const dsh = join(app, 'resources', 'app', 'dsh')
 const scope = join(dsh, 'node_modules', '@deepseek-ai')
-const bundle = join(scope, 'dsh-cua-bundle')
+const webApp = join(scope, 'dsh-web-app')
+const provider = join(scope, 'dsh-cua')
 const json = path => JSON.parse(readFileSync(path, 'utf8'))
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 
-const manifest = json(join(bundle, 'package.json'))
-assert.equal(manifest.name, bundleName)
-assert.ok(Array.isArray(manifest.dsh?.bundle?.platforms), 'cua-linux: bundle manifest has no platform list')
+const webAppManifest = json(join(webApp, 'package.json'))
+assert.equal(webAppManifest.name, webAppName, 'cua-linux: installed dsh-web-app bundle is missing')
 
 // 1. Patch the shared provider on a writable copy outside the runtime, then
 //    install it back in place so the packaged tree has no external links.
@@ -60,14 +64,13 @@ assert.ok(Array.isArray(manifest.dsh?.bundle?.platforms), 'cua-linux: bundle man
 const providerWork = join(work, 'provider')
 rmSync(providerWork, { recursive: true, force: true })
 mkdirSync(providerWork, { recursive: true })
-for (const name of ['lib', 'locale', 'assets']) {
+for (const name of ['lib', 'locale', 'assets', 'icon.svg']) {
   cpSync(join(sourcePackage, name), join(providerWork, name), { recursive: true })
 }
 copyFileSync(join(sourcePackage, 'package.json'), join(providerWork, 'package.json'))
 chmodSync(providerWork, 0o755)
 execFileSync(process.execPath, [join(repository, 'compat', 'apply.mjs'), providerWork], { stdio: 'inherit' })
 
-const provider = join(scope, 'dsh-cua')
 rmSync(provider, { recursive: true, force: true })
 cpSync(providerWork, provider, { recursive: true })
 
@@ -102,29 +105,10 @@ const linkInto = (link, target) => {
   symlinkSync(relative(dirname(link), target), link)
 }
 linkInto(join(backend, 'node_modules', '@deepseek-ai', 'dsh-cua'), provider)
-
-// 3. Enable the bundle on Linux and register the backend before ui-cua.
-linkInto(join(bundle, 'node_modules', '@mooling0602', 'dsh-cua-linux'), backend)
-
 const plugin = json(join(backend, 'package.json'))
-if (!manifest.dsh.bundle.platforms.includes('linux')) manifest.dsh.bundle.platforms.push('linux')
-manifest.dependencies ??= {}
-manifest.dependencies[pluginName] = plugin.version
-writeJson(join(bundle, 'package.json'), manifest)
 
-const patchFile = join(bundle, 'cordis.patch.yml')
-const source = readFileSync(patchFile, 'utf8')
-const anchor = '    - id: ui-cua\n'
-assert.equal(source.split(anchor).length, 2, 'cua-linux: expected exactly one ui-cua entry')
-const visual = plugin.dshLinux?.windowCapture === true
-const row = `    - id: cua-linux
-      name: '${pluginName}'
-      inject: [cuaInputPreference]
-      disabled: !!js process.platform !== 'linux'
-      config:
-        agentPreset: ptc
-${visual ? '        screenshotTimeoutMs: 30000\n' : ''}`
-if (!source.includes('    - id: cua-linux\n')) writeFileSync(patchFile, source.replace(anchor, row + anchor))
+// 3. Patch the installed web-app bundle's CUA composition in place.
+applyCuaLinuxComposition(webApp, plugin)
 
 // 4. Prove the runtime resolves the patched bundle and the backend exactly the
 //    way the Desktop Host will, without booting a Host or reading a profile.
@@ -132,23 +116,25 @@ const installAnchor = join(dsh, 'package.json')
 const resolveModule = createRequire(installAnchor).resolve
 const boot = await import(resolveModule('@deepseek-ai/dsh-app-boot'))
 const home = mkdtempSync(join(tmpdir(), 'desktop-cua-'))
-console.log(`cua-linux: ${bundleName} ${manifest.version}, ${pluginName} ${plugin.version}`)
-writeJson(join(home, 'package.json'), { dsh: { profile: { bundles: [bundleName] } } })
+console.log(`cua-linux: ${webAppName} ${webAppManifest.version}, ${pluginName} ${plugin.version}`)
+writeJson(join(home, 'package.json'), {
+  dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', webAppName] } },
+})
 const profile = boot.loadProfileDirectory('dsh', home, installAnchor)
 assert.deepEqual(profile.skippedBundles, [])
-const rows = boot.composeEntries([profile.layers[0].patches])
-const index = rows.findIndex(entry => entry.id === 'cua-linux')
-assert.notEqual(index, -1, 'cua-linux: bundle patch produced no cua-linux row')
-assert.equal(rows[index].name, pluginName)
-assert.equal(rows[index + 1]?.id, 'ui-cua')
-assert.equal(rows.filter(entry => entry.id === 'cua-linux').length, 1)
+const rows = boot.composeEntries(profile.layers.map(layer => layer.patches))
+assertLinuxCuaRows(rows, plugin)
 const resolution = await boot.createRuntimeResolution({ installAnchor, profile, home })
 const entry = resolution.entries.find(item => item.name === pluginName)
 assert.ok(entry !== undefined, 'cua-linux: runtime resolution lost the backend')
 assert.equal(realpathSync(entry.packageDir), realpathSync(backend))
 assert.equal(realpathSync(resolution.entries.find(item => item.name === sharedName).packageDir), realpathSync(provider))
-const info = boot.readPluginMeta(bundleName, pathToFileURL(installAnchor).href)
+assert.equal(realpathSync(resolution.entries.find(item => item.name === webAppName).packageDir), realpathSync(webApp))
+const info = boot.readPluginMeta(webAppName, pathToFileURL(installAnchor).href)
 assert.equal(info.error, undefined)
+const providerInfo = boot.readPluginMeta(sharedName, pathToFileURL(installAnchor).href)
+assert.equal(providerInfo.error, undefined)
 const pluginInfo = boot.readPluginMeta(pluginName, pathToFileURL(join(backend, 'package.json')).href)
 assert.equal(pluginInfo.error, undefined)
-console.log(`cua-linux: ${rows.length} CUA rows, backend ${pluginName} ${plugin.version} wired`)
+rmSync(home, { recursive: true, force: true })
+console.log(`cua-linux: ${pluginName} ${plugin.version} wired into ${webAppName} ${webAppManifest.version}`)

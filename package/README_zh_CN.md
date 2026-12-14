@@ -33,6 +33,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
 | `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
 | `package/common/linux-target-patch.mjs` | 把固定的上游打包脚本扩展到 linux-arm64，并接入 arm64 的 sharp 后端 |
+| `package/common/cua-linux.mjs` | 修补已安装的 CUA provider，并在 dsh-web-app 的 cua-runtime 分组中注册 Linux 后端 |
 | `package/deb/` | Debian/Ubuntu 的 `dpkg-deb` 配方 |
 | `package/rpm/` | Fedora/RHEL 的 `rpmbuild` 配方 |
 | `package/pacman/` | Arch 的 pacman 包配方 |
@@ -58,9 +59,9 @@ Debian 12 没有 `python3-pywayland`，所以 deb 把它列为 `Recommends`：�
 - `desktop-shell-patch.mjs`：Linux 上的托盘图标、关闭到后台提示、默认隐藏菜单栏以及 SIGINT/SIGTERM 的正常退出。
 - `desktop-window-glass.mjs`：上游只在 macOS 实现的半透明窗口与玻璃样式。
 - `desktop-menu-locale.mjs`：Linux 上本地化的编辑菜单与右键菜单。
-- `desktop-cua-linux.mjs`（配合 `package/common/cua-linux.mjs`）：把 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 Linux 电脑操作后端接入内置的 CUA bundle，与官方 ui-cua 插件共用同一份打过兼容补丁的 `dsh-cua`。后端的 Python 与 AT-SPI/合成器工具作为包依赖声明，不打进包内。
+- `package/common/cua-linux.mjs`（使用 `src/cua-linux-patch.mjs` 中的共享组合补丁；Nix 打包器的 `src/desktop-cua-linux.mjs` 应用相同改动）：把 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 Linux 电脑操作后端接入内置的「自动电脑操作」插件（`ui-cua`），并与该插件共用同一份打过兼容补丁的 `dsh-cua`。打包会允许 Linux 通过 `ui-cua` 的平台检查，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `cua-linux` 行。后端的 Python 与 AT-SPI/合成器工具作为包依赖声明，不打进包内。电脑操作默认关闭，需在“插件”→“内置插件设置”中启用“自动电脑操作”。
 
-当上游 bundle 不再匹配补丁脚本锚点时构建会失败，因此上游升级不会悄悄丢失某个行为。
+当上游包布局或 bundle 补丁锚点不再匹配补丁脚本时构建会失败，因此上游升级不会悄悄丢失某个行为。
 
 aarch64 的 payload 使用 sharp 的 WebAssembly 后端（`@img/sharp-wasm32`），而不是原生 libvips 插件。原生后端内嵌的 GLib 在 Linux 上会与 Electron 的 GLib 冲突；上游在 x64 上用原生的 `@janhapke/sharp-electron` 分支解决，但该分支没有 arm64 构建。因此 `package/common/linux-target-patch.mjs` 在上游准备运行时阶段排除 arm64 原生后端并安装固定版本的 WebAssembly 包，上游自己的运行时冒烟测试会在打包前通过它们完成一次图像往返。若上游补丁锚点或 sharp 固定版本变化，补丁会明确失败。
 

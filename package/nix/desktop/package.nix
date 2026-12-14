@@ -15,10 +15,11 @@
 # new here; desktop.nix documents the on-disk layout, the five load-bearing
 # details (each verified against the unmodified upstream application) and the
 # patches (desktop-shell-patch.mjs, desktop-window-glass.mjs and
-# desktop-menu-locale.mjs). desktop-cua-linux.mjs assembles a Desktop-only CUA
-# bundle, and desktop-runtime-anchor.mjs turns the copied CLI manifest into the
-# packed installation's, so the on-demand official bundles resolve. The Linux
-# backend supplies the shared CUA compatibility patches.
+# desktop-menu-locale.mjs). desktop-cua-linux.mjs wires the Linux backend into
+# the packaged built-in Computer use plugin, and desktop-runtime-anchor.mjs
+# turns the copied CLI manifest into the packed installation's, so the
+# on-demand official bundles resolve. The Linux backend supplies the shared
+# CUA compatibility patches.
 {
   lib
 , callPackage
@@ -54,15 +55,15 @@ let
   # Import the backend's own package expression without import-from-derivation.
   # The provider must come from the same DSH tree as the Desktop Host.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else builtins.fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/a5be2a912364d1898803a35d74dd49e790a24bbc";
-    sha256 = "sha256-4aVnzm9scKhcwgLULLDnW2Uby5KHvpRs/NqMncTeS/s=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/7651eb7c0f47c1ec96e1076617737a1452d330a9";
+    sha256 = "sha256-FYCop94pt7Xaxk/vQv7m0UD6CiadDR23sG7vcID9I78=";
   };
   # Share one patched instance between the Linux provider and the official
   # ui-cua plugin. Keep relative pnpm links in their original store tree.
   cuaShared = runCommand "desktop-cua-${version}" { } ''
-    src=${outPath}/packages/experimental/cua
+    src=${outPath}/packages/computer-use/cua
     mkdir -p "$out"
-    cp -r "$src"/{lib,locale,assets,package.json} "$out/"
+    cp -r "$src"/{lib,locale,assets,icon.svg,package.json} "$out/"
     chmod -R u+w "$out/lib"
     ln -s "$src/node_modules" "$out/node_modules"
     ln -s "$src/src" "$out/src"
@@ -201,7 +202,7 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out/node_modules/@deepseek-ai"
-      # Give only Desktop its own installation anchor and CUA bundle.
+      # Give only Desktop its own installation anchor and CUA composition.
       ${nodejs_24}/bin/node --expose-internals ${../../../src/desktop-cua-linux.mjs} \
         ${outPath}/apps/cli ${cuaLinux} "$out/node_modules/@deepseek-ai/dsh"
       ln -s ${outPath}/apps/web          "$out/node_modules/@deepseek-ai/dsh-web-frontend"

@@ -18,23 +18,14 @@
 `resolveDesktopBuildTarget` 会拒绝其他目标，且周边脚本会下载 Windows/macOS
 专用的签名与安装器工具。应用自身的运行时代码并不含 Linux 无法满足的平台假设。
 
-因此本包**只重做装配这一步**。它取用 `deepseek-harness-git` 已经构建好的应用
-（与上游构建产出的 `lib/`、`renderer/` 及 workspace 包同一份），配上
-nixpkgs 的 Electron，写出 `app.getAppPath()`/`process.resourcesPath` 期望的
-资源目录树。上游源码文件完全不动、也不重新编译。除桌面版专用的自动电脑操作
-组件外，安装阶段还给打包后的主进程 `resources/app/lib/main.js` 打上几处 Linux
-补丁（脚本位于仓库的 [`src/`](../../../src) 目录）：四处 shell 行为由
-`desktop-shell-patch.mjs` 应用，两处窗口毛玻璃由 `desktop-window-glass.mjs`
-应用，三处菜单本地化由 `desktop-menu-locale.mjs` 应用（见下文）。
+因此本包**只重做装配这一步**。它取用 `deepseek-harness-git` 已经构建好的应用（与上游构建产出的 `lib/`、`renderer/` 及 workspace 包同一份），配上 nixpkgs 的 Electron，写出 `app.getAppPath()`/`process.resourcesPath` 期望的资源目录树。上游源码文件完全不动、也不重新编译。除桌面版专用的自动电脑操作后端及内置插件接入外，安装阶段还给打包后的主进程 `resources/app/lib/main.js` 打上几处 Linux 补丁（脚本位于仓库的 [`src/`](../../../src) 目录）：四处 shell 行为由 `desktop-shell-patch.mjs` 应用，两处窗口毛玻璃由 `desktop-window-glass.mjs` 应用，三处菜单本地化由 `desktop-menu-locale.mjs` 应用（见下文）。
 
 产物行为与官方桌面版一致：启动本地 dsh 服务、打开桌面窗口，并从
 `resources/runtime/` 读取同一套 skill、pnpm 与 primary-runtime 负载。
 
 ## Linux 自动电脑操作（实验性）
 
-在可选的「自动电脑操作」插件中，Windows 后端下方新增
-[`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux)。仅桌面版包含此组件，
-不会修改两个 CLI 包、写入个人配置或替你启用插件。
+内置的「自动电脑操作」插件在 Windows 后端之后包含 [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux)。仅桌面版包含此组件，不会修改两个 CLI 包、写入个人配置或替你启用插件。本包不会替你启用：请打开“插件”→“内置插件设置”，启用“自动电脑操作”（配置档开关为 `ui-cua.enabled`）。
 
 Linux 后端通过官方 `installCua` 注册，沿用逐应用授权和 `cua_run_code`
 （PTC 预设中为原始 `cua` 工具）。在 Wayland 或 X11 会话中，后端通过 AT-SPI
@@ -51,7 +42,7 @@ Linux 后端通过官方 `installCua` 注册，沿用逐应用授权和 `cua_run
 测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;`
 替换默认源码。
 
-打包时，Linux 后端提供的 `compat/apply.mjs` 会修补桌面版专属的 `@deepseek-ai/dsh-cua` 副本，供 Linux 后端与 `ui-cua` 共用。权限页显示 AT-SPI 和单窗口截图是否可用，不代表已经获得持久录屏权限。
+打包时，Linux 后端提供的 `compat/apply.mjs` 会修补桌面版专属的 `@deepseek-ai/dsh-cua` 副本，供 Linux 后端与 `ui-cua` 共用。打包还会让内置 `ui-cua` 的平台检查接受 Linux，并把 `cua-linux` 行加入 `cua-runtime` 分组，紧邻 `cua-windows`。权限页显示 AT-SPI 和单窗口截图是否可用，不代表已经获得持久录屏权限。
 
 真机上每次整段输入都要调用 `typeText(text, { useSystemInput: true })`，只支持可打印的 ASCII 字符，仍需经过系统输入审批。虚拟屏使用 `typeText(text)`，无需传入该选项。
 

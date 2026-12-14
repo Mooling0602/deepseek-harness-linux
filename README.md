@@ -11,7 +11,7 @@ Here are applied patches:
 - Wayland compositor appearence improvements, including background blur, menu bar hide.
 - I18n right click menu (for Chinese users)
 - Disable update module for some packaging system
-- Linux backend for @deepseek-ai/dsh-cua-bundle (use [@mooling0602/dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux))
+- Linux backend for the built-in Computer use plugin (use [@mooling0602/dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux))
 
 ## Distro packaging
 

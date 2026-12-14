@@ -47,9 +47,14 @@ const patches = [
     file: 'apps/desktop/scripts/package-target.ts',
     edits: [
       {
+        label: 'linux-arm64 package target record',
+        from: "const TARGETS: Record<DesktopBuildTarget, DesktopPackageTarget> = {",
+        to: "const TARGETS: Record<DesktopBuildTarget, DesktopPackageTarget> & { readonly 'linux-arm64': DesktopPackageTarget } = {",
+      },
+      {
         label: 'linux-arm64 package target',
         from: "  'linux-x64': { name: 'linux-x64', platform: 'linux', arch: 'x64', builderPlatform: '--linux', builderArch: '--x64' },\n",
-        to: "  'linux-x64': { name: 'linux-x64', platform: 'linux', arch: 'x64', builderPlatform: '--linux', builderArch: '--x64' },\n  'linux-arm64': { name: 'linux-arm64', platform: 'linux', arch: 'arm64', builderPlatform: '--linux', builderArch: '--arm64' },\n",
+        to: "  'linux-x64': { name: 'linux-x64', platform: 'linux', arch: 'x64', builderPlatform: '--linux', builderArch: '--x64' },\n  'linux-arm64': { name: 'linux-arm64' as unknown as DesktopBuildTarget, platform: 'linux', arch: 'arm64', builderPlatform: '--linux', builderArch: '--arm64' },\n",
       },
       {
         label: 'linux host architecture check',
@@ -124,7 +129,7 @@ const patches = [
           integrity: 'sha512-a8G1T2Cs+SND8Be61gJspHNoUXXVQujbfnHr1+a6IxsPgDNSId58LjiL+HMPg0pCxyMY7aC8U/INRWRp7G7RXQ==',
         }, join(DSH_OUTPUT_ROOT, 'node_modules', 'sharp'), BUILD_PATHS.downloads)
       }
-      if (targetName === 'linux-arm64') {
+      if (target.platform === 'linux' && target.arch === 'arm64') {
         // The native arm64 backend is excluded by runtime-file-policy.ts, so
         // sharp falls back to this WebAssembly build, which carries no native
         // GLib to collide with Electron's. Versions match sharp in package.json.
@@ -164,11 +169,11 @@ for (const { file, edits } of patches) {
       process.exit(1)
     }
     const occurrences = text.split(edit.from).length - 1
-    if (occurrences !== 1) {
+    if (occurrences === 0 || (edit.all !== true && occurrences !== 1)) {
       console.error(`linux-target-patch: ${file}: anchor for ${edit.label} matched ${occurrences} times`)
       process.exit(1)
     }
-    text = text.replace(edit.from, edit.to)
+    text = edit.all === true ? text.split(edit.from).join(edit.to) : text.replace(edit.from, edit.to)
   }
   writeFileSync(path, text)
   console.log(`linux-target-patch: ${file} accepts linux-arm64`)

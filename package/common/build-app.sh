@@ -10,8 +10,8 @@
 # These changes apply on top of the upstream build:
 #
 #   1. `asar: false`. The Linux behaviour patches under src/ rewrite the shipped
-#      main process bundle (`resources/app/lib/main.js`) and assemble a Linux
-#      Computer Use bundle into `resources/app/dsh`; both need the application
+#      main process bundle (`resources/app/lib/main.js`) and wire the Linux
+#      Computer Use backend into `resources/app/dsh`; both need the application
 #      tree on disk rather than inside an asar archive. The upstream build is
 #      pinned by version.json, so the two substitutions below match exactly one
 #      anchor each and fail the build if the source layout moves.
@@ -189,7 +189,7 @@ if [ "${DSH_PACKAGE_CUA:-1}" = "1" ]; then
     tar -xzf "$cua_archive" -C "$work"
   fi
   node --expose-internals "$here/cua-linux.mjs" "$out/linux-unpacked" \
-    "$cua_dir" "$src/packages/experimental/cua" "$work/cua-work"
+    "$cua_dir" "$src/packages/computer-use/cua" "$work/cua-work"
 else
   echo "build-app: skipping the Linux Computer Use backend (DSH_PACKAGE_CUA=0)"
 fi

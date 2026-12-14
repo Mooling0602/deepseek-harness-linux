@@ -20,17 +20,7 @@ surrounding scripts download Windows/macOS-specific signing and installer
 tooling. The application's runtime code contains no platform assumption for
 Linux beyond what Electron itself provides.
 
-This package therefore **rebuilds only the assembly step**. It takes the
-already-built application from `deepseek-harness-git` (the same `lib/`,
-`renderer/` and workspace packages upstream's build produces), pairs it with
-nixpkgs' Electron, and writes the resource tree that
-`app.getAppPath()`/`process.resourcesPath` expect. No upstream source file is
-touched and nothing is recompiled. In addition to a Desktop-only Computer use
-bundle overlay, the bundled main process `resources/app/lib/main.js` receives Linux patches
-applied at install time from the repository's [`src/`](../../../src) directory:
-four shell behaviours from `desktop-shell-patch.mjs`, two window-glass patches
-from `desktop-window-glass.mjs` and three menu-locale patches from
-`desktop-menu-locale.mjs` (see below).
+This package therefore **rebuilds only the assembly step**. It takes the already-built application from `deepseek-harness-git` (the same `lib/`, `renderer/` and workspace packages upstream's build produces), pairs it with nixpkgs' Electron, and writes the resource tree that `app.getAppPath()`/`process.resourcesPath` expect. No upstream source file is touched and nothing is recompiled. In addition to the Desktop-only Computer use backend and built-in plugin wiring, the bundled main process `resources/app/lib/main.js` receives Linux patches applied at install time from the repository's [`src/`](../../../src) directory: four shell behaviours from `desktop-shell-patch.mjs`, two window-glass patches from `desktop-window-glass.mjs` and three menu-locale patches from `desktop-menu-locale.mjs` (see below).
 
 The result behaves like the official desktop build: it starts a local dsh
 server, opens the desktop window, and reads the same skill, pnpm and
@@ -38,10 +28,7 @@ primary-runtime payloads from `resources/runtime/`.
 
 ## Computer use on Linux (experimental)
 
-The optional **Computer use** bundle includes
-[`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) after the Windows
-backend. Only Desktop gets this component; neither CLI package nor your profile
-is modified. The package does not enable the bundle for you.
+The built-in **Computer use** plugin includes [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) after the Windows backend. Only Desktop gets this component; neither CLI package nor your profile is modified. The package does not enable Computer use for you: open **Plugins → Built-in plugin settings** and enable **Computer use** (the profile switch is `ui-cua.enabled`).
 
 The Linux backend uses DSH's native `installCua` registration, per-application
 consent and `cua_run_code` (raw `cua` in the PTC preset). It uses AT-SPI over
@@ -63,7 +50,7 @@ Preferences.
 To test an unpublished backend, pass `cuaLinuxSource = /absolute/path/to/dsh-cua-linux;`
 to this package.
 
-During packaging, the Linux backend's `compat/apply.mjs` patches a Desktop-only copy of `@deepseek-ai/dsh-cua` shared by the Linux provider and `ui-cua`. The permission page reports AT-SPI and single-window capture availability, not permanent screen-recording permission.
+During packaging, the Linux backend's `compat/apply.mjs` patches a Desktop-only copy of `@deepseek-ai/dsh-cua` shared by the Linux provider and `ui-cua`. Packaging also admits Linux to the built-in `ui-cua` platform gate and adds the `cua-linux` row to the `cua-runtime` group, directly after `cua-windows`. The permission page reports AT-SPI and single-window capture availability, not permanent screen-recording permission.
 
 On the real desktop, pass `typeText(text, { useSystemInput: true })` on every call. Only printable ASCII is supported, and the usual system input approval still applies. On the virtual screen, use `typeText(text)` without the option.
 

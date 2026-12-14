@@ -3,7 +3,7 @@
 //
 // The installation anchor is resources/app/dsh/node_modules/@deepseek-ai/dsh,
 // a copy of the repository's apps/cli that desktop-cua-linux.mjs assembles so
-// Desktop can own its patched CUA bundle. Copying it also copies apps/cli's
+// Desktop can own its patched CUA composition. Copying it also copies apps/cli's
 // package.json verbatim, whose dependencies are still written as
 // workspace:* -- the marker officialBundleInstallTarget() reads to decide an
 // installation is a source checkout (packages/boot/plugin-manager/src/

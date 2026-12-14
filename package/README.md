@@ -33,6 +33,7 @@ Build requirements for stage 1: a Linux x86_64 or aarch64 host matching the payl
 | `package/common/stage-tree.sh` | Lay out the payload at `/opt/deepseek-harness` for the package managers |
 | `package/common/host-cli-patch.mjs` | Teach the packaged Host CLI where the unpacked runtime lives |
 | `package/common/linux-target-patch.mjs` | Widen the pinned upstream packaging scripts to linux-arm64 and wire arm64's sharp backend |
+| `package/common/cua-linux.mjs` | Patch the installed CUA provider and register the Linux backend in dsh-web-app's cua-runtime group |
 | `package/deb/` | Debian/Ubuntu `dpkg-deb` recipe |
 | `package/rpm/` | Fedora/RHEL `rpmbuild` recipe |
 | `package/pacman/` | Arch `pacman` archive recipe |
@@ -58,9 +59,9 @@ Package versions follow the upstream version: `0.3.0-rc.2` becomes `0.3.0rc2` fo
 - `desktop-shell-patch.mjs`: tray icon, background-close notice, hidden-by-default menu bar and clean signal shutdown on Linux.
 - `desktop-window-glass.mjs`: the translucent window and glass styling the upstream shell implements for macOS only.
 - `desktop-menu-locale.mjs`: localized Edit and context menus on Linux.
-- `desktop-cua-linux.mjs` (with `package/common/cua-linux.mjs`): the Linux Computer Use backend from [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) is wired into the bundled CUA bundle, sharing one compatibility-patched `dsh-cua` provider with the official ui-cua plugin. The backend's Python and AT-SPI/compositor tools are declared as package dependencies instead of being bundled.
+- `package/common/cua-linux.mjs` (using the shared composition patch in `src/cua-linux-patch.mjs`; the Nix packager's `src/desktop-cua-linux.mjs` applies the same changes): the Linux Computer Use backend from [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) is wired into the built-in Computer use plugin (`ui-cua`), sharing one compatibility-patched `dsh-cua` provider with it. Packaging admits Linux to the `ui-cua` platform gate and adds a `cua-linux` row to the `cua-runtime` group, directly after `cua-windows`. The backend's Python and AT-SPI/compositor tools are declared as package dependencies instead of being bundled. Computer use stays off until you enable it in **Plugins → Built-in plugin settings**.
 
-The scripts fail the build when the upstream bundle no longer matches the anchors they were written against, so an upstream bump cannot silently drop a behaviour.
+The scripts fail the build when the upstream package layout or bundle patch anchors no longer match what they were written against, so an upstream bump cannot silently drop a behaviour.
 
 On aarch64 the payload uses sharp's WebAssembly backend (`@img/sharp-wasm32`) instead of a native libvips addon. The native backend's bundled GLib collides with Electron's on Linux; upstream solves that on x64 with the native `@janhapke/sharp-electron` fork, which has no arm64 build. `package/common/linux-target-patch.mjs` therefore excludes the arm64 native backend during upstream runtime preparation and installs the pinned WebAssembly packages, and upstream's own runtime smoke test exercises an image round trip through them before packaging. The patch fails loudly when upstream anchors or sharp's pinned version move.
 
