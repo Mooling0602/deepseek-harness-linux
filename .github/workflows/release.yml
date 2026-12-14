@@ -109,6 +109,8 @@ jobs:
           SHORT_SHA: ${{ steps.prepare.outputs.short_sha }}
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           tag_ref="refs/tags/$VERSION"
           target=$TARGET_SHA
           short=$SHORT_SHA
