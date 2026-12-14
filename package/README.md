@@ -40,7 +40,7 @@ Build requirements for stage 1: a Linux x86_64 or aarch64 host matching the payl
 | `package/appimage/` | AppImage recipe with a pinned `appimagetool` |
 | `package/tarball/` | Portable `.tar.zst` with `install.sh`/`uninstall.sh` |
 
-`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once per architecture on GitHub-hosted x64 (`ubuntu-24.04`) and arm64 (`ubuntu-24.04-arm`) runners, then each format is built natively inside its distribution (Debian, Fedora, Arch containers on the matching architecture). Artifacts are named `<format>-x64` and `<format>-arm64`. It runs on every push to `main` and on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
+`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once per architecture on GitHub-hosted x64 (`ubuntu-24.04`) and arm64 (`ubuntu-24.04-arm`) runners, then the deb and rpm are built inside Debian and Fedora containers on the matching architecture, and the Arch package is built on the matching runner with libarchive and zstd. The official `archlinux` Docker image publishes amd64 only, so it cannot serve the arm64 pacman job. Artifacts are named `<format>-x64` and `<format>-arm64`. It runs on every push to `main` and on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
 
 ## What gets installed
 

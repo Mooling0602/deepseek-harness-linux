@@ -40,7 +40,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 | `package/appimage/` | AppImage 配方，使用固定版本的 `appimagetool` |
 | `package/tarball/` | 带 `install.sh`/`uninstall.sh` 的便携 `.tar.zst` |
 
-`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后各格式在对应架构的发行版（Debian、Fedora、Arch 容器）中原生打包。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。每次推送到 `main` 都会自动运行，也支持手动触发；产物作为构建 artifact 上传，发布 Release 仍由人工完成。
+`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。每次推送到 `main` 都会自动运行，也支持手动触发；产物作为构建 artifact 上传，发布 Release 仍由人工完成。
 
 ## 安装内容
 

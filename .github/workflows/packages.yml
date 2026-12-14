@@ -1,8 +1,9 @@
 name: Linux packages
 
 # Build the self-contained Desktop payload once per architecture, then package
-# it natively on each target distribution: the deb job runs in Debian, the rpm
-# job in Fedora and the pacman job in Arch. No Nix is involved. Both x86_64 and
+# it per format: the deb job runs in Debian, the rpm job in Fedora, and the
+# pacman job uses libarchive and zstd directly because the official archlinux
+# Docker image publishes amd64 only. No Nix is involved. Both x86_64 and
 # aarch64 payloads are built on the matching GitHub-hosted architecture. Builds
 # run on every push to main and on manual dispatch; releases are published by
 # hand, so nothing is keyed to tags.
@@ -132,11 +133,11 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    container: archlinux:latest
     steps:
       - name: Install packaging tools
         run: |
-          pacman -Sy --noconfirm --needed libarchive zstd git ca-certificates
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools zstd
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
