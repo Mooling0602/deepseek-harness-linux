@@ -12,7 +12,9 @@ Rules for AI coding agents working in this repository. They combine this reposit
 ## Git commits and pushes
 
 - Write commit messages in English and follow [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). Keep them concise: a short subject that tells the maintainer what changed, not documentation and not a restatement of source or documentation details.
+- The Linux packages CI skips pushes whose head commit uses `chore`, `docs`, `ci(no-build)` or `ci(no-build)!` (with optional scopes, and a breaking marker where valid for that type); manual dispatch always builds. Do not use `chore` for dependency upgrades, version or toolchain pin changes, or any maintenance that can affect the packaged code or build output. Use `fix` by default for those changes and reserve `chore` for changes that cannot affect the build.
 - Keep commit messages to one line. Do not add a body or trailers unless the user explicitly asks for them.
+- Unless the user explicitly asks for a different split, inspect all tracked and untracked changes in the current working tree when drafting the commit message and include all of those changes in one commit. Do not split operations across multiple commits by default, and make the proposed message cover every included change so no part is accidentally omitted or left in a broken intermediate state.
 - Before every commit, show the user the complete commit message and wait for approval. Approval to make a change is not approval of a commit message.
 - Do not push unless the user asks or approves the push. Approval to commit is not approval to push. Prefer leaving the push to the user when they can do it easily; fix everything safely in local commits before anything is pushed.
 - A release commit is the one exception to the Conventional Commits type list. Its subject is exactly `release: v<version>`, and it changes only the tracked downstream release version described below.

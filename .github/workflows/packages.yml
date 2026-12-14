@@ -4,9 +4,9 @@ name: Linux packages
 # it per format: the deb job runs in Debian, the rpm job in Fedora, and the
 # pacman job uses libarchive and zstd directly because the official archlinux
 # Docker image publishes amd64 only. No Nix is involved. Both x86_64 and
-# aarch64 payloads are built on the matching GitHub-hosted architecture. Builds
-# run on every push to main and on manual dispatch; releases are published by
-# hand, so nothing is keyed to tags.
+# aarch64 payloads are built on the matching GitHub-hosted architecture. A push
+# whose head commit uses a no-build type skips the whole job graph, while a
+# manual dispatch always builds so missing packages can be recovered.
 on:
   push:
     branches:
@@ -18,8 +18,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skip commits that cannot change the packaged code. chore and docs include
+  # optional scopes and breaking markers; only ci with the no-build scope opts
+  # out of CI builds, while plain ci and ci(build) still run. Downstream jobs
+  # depend on payload, so skipping it starts no runner for any other job either.
+  # Never use chore for dependency upgrades, version or toolchain pin changes,
+  # or build-affecting maintenance; use fix by default for those changes.
   payload:
     name: Build application payload (${{ matrix.arch }})
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      !(
+        startsWith(github.event.head_commit.message, 'chore:') ||
+        startsWith(github.event.head_commit.message, 'chore!:') ||
+        startsWith(github.event.head_commit.message, 'chore(') ||
+        startsWith(github.event.head_commit.message, 'docs:') ||
+        startsWith(github.event.head_commit.message, 'docs!:') ||
+        startsWith(github.event.head_commit.message, 'docs(') ||
+        startsWith(github.event.head_commit.message, 'ci(no-build):') ||
+        startsWith(github.event.head_commit.message, 'ci(no-build)!:')
+      ) }}
     strategy:
       fail-fast: false
       matrix:
