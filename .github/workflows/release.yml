@@ -1,0 +1,194 @@
+name: Release
+
+# Publish only the final packages that Linux packages CI already produced for
+# the release commit. This workflow never builds, rebuilds or repackages them.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - package/common/downstream-version.json
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Downstream release version to repair; defaults to the tracked version at the dispatched ref
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+# Serialize repair attempts. Pending runs wait instead of cancelling a release.
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish release
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.head_commit.message, 'release: v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Read pinned Node.js version
+        id: node
+        run: echo "version=$(jq -r .nodeVersion package/common/version.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+      - name: Copy release toolkit
+        run: |
+          toolkit="$RUNNER_TEMP/release-toolkit"
+          rm -rf "$toolkit"
+          cp -a .github/scripts "$toolkit"
+      - name: Resolve and validate release commit
+        id: prepare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          node "$RUNNER_TEMP/release-toolkit/prepare-release.mjs" \
+            --event-name "${{ github.event_name }}" \
+            --event-sha "${{ github.sha }}" \
+            --requested-version "$RELEASE_INPUT_VERSION" \
+            --version-file package/common/downstream-version.json \
+            --official-file package/common/version.json \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Check out release commit
+        env:
+          TARGET_SHA: ${{ steps.prepare.outputs.target_sha }}
+        run: git checkout --detach "$TARGET_SHA"
+      - name: Compose release notes
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node "$RUNNER_TEMP/release-toolkit/release-notes.mjs" \
+            --version "${{ steps.prepare.outputs.version }}" \
+            --changelog CHANGELOG.md \
+            --repository "$GITHUB_REPOSITORY" \
+            --output "$RUNNER_TEMP/release-notes.md"
+      - name: Wait for other CI runs for this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node "$RUNNER_TEMP/release-toolkit/wait-for-ci.mjs" \
+            --sha "${{ steps.prepare.outputs.target_sha }}" \
+            --timeout-seconds 10800 \
+            --appear-timeout-seconds 600 \
+            --interval-seconds 30 \
+            --settle-seconds 15
+      - name: Verify main still points at the release commit
+        if: github.event_name == 'push'
+        env:
+          TARGET_SHA: ${{ steps.prepare.outputs.target_sha }}
+        run: |
+          tip=$(git ls-remote origin refs/heads/main | awk '{print $1}')
+          if [ "$tip" != "$TARGET_SHA" ]; then
+            echo "release: main advanced to ${tip:-unknown} before $TARGET_SHA could be released" >&2
+            exit 1
+          fi
+      - name: Collect final packages from CI artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node "$RUNNER_TEMP/release-toolkit/collect-release-assets.mjs" \
+            --sha "${{ steps.prepare.outputs.target_sha }}" \
+            --output "$RUNNER_TEMP/release-assets"
+      - name: Ensure annotated release tag
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.prepare.outputs.target_sha }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SHORT_SHA: ${{ steps.prepare.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          tag_ref="refs/tags/$VERSION"
+          target=$TARGET_SHA
+          short=$SHORT_SHA
+
+          if [ "$(git rev-parse HEAD)" != "$target" ]; then
+            echo "release: checked-out HEAD $(git rev-parse HEAD) is not the release commit $target" >&2
+            exit 1
+          fi
+
+          verify_tag() {
+            local ref=$1
+            if [ "$(git cat-file -t "$ref" 2>/dev/null || true)" != "tag" ]; then
+              echo "release: $ref is not an annotated tag" >&2
+              return 1
+            fi
+            if [ "$(git rev-parse "$ref^{commit}")" != "$target" ]; then
+              echo "release: $ref does not resolve to $target" >&2
+              return 1
+            fi
+            if [ "$(git for-each-ref --format='%(contents)' "$ref")" != "commit $short" ]; then
+              echo "release: $ref annotation is not exactly 'commit $short'" >&2
+              return 1
+            fi
+          }
+
+          if git show-ref --verify --quiet "$tag_ref"; then
+            verify_tag "$tag_ref"
+          fi
+
+          remote_lines=$(git ls-remote origin "$tag_ref" "$tag_ref^{}")
+          remote_object=$(printf '%s\n' "$remote_lines" | awk -v ref="$tag_ref" '$2 == ref { print $1 }')
+          remote_peeled=$(printf '%s\n' "$remote_lines" | awk -v peeled="${tag_ref}^{}" '$2 == peeled { print $1 }')
+          if [ -n "$remote_object" ]; then
+            if [ -z "$remote_peeled" ]; then
+              echo "release: remote tag $VERSION is lightweight, not annotated" >&2
+              exit 1
+            fi
+            if [ "$remote_peeled" != "$target" ]; then
+              echo "release: remote tag $VERSION points to $remote_peeled, expected $target" >&2
+              exit 1
+            fi
+            git fetch --no-tags --force origin "+$tag_ref:$tag_ref"
+            verify_tag "$tag_ref"
+          else
+            release_status=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$VERSION")
+            if [ "$release_status" = "200" ]; then
+              echo "release: a GitHub Release exists for $VERSION but its tag is missing" >&2
+              exit 1
+            fi
+            if [ "$release_status" != "404" ]; then
+              echo "release: could not check existing release for $VERSION (HTTP $release_status)" >&2
+              exit 1
+            fi
+            if ! git show-ref --verify --quiet "$tag_ref"; then
+              git tag -a "$VERSION" "$target" -m "commit $short"
+            fi
+            verify_tag "$tag_ref"
+            git push origin "$tag_ref:$tag_ref"
+          fi
+
+          remote_lines=$(git ls-remote origin "$tag_ref" "$tag_ref^{}")
+          remote_object=$(printf '%s\n' "$remote_lines" | awk -v ref="$tag_ref" '$2 == ref { print $1 }')
+          remote_peeled=$(printf '%s\n' "$remote_lines" | awk -v peeled="${tag_ref}^{}" '$2 == peeled { print $1 }')
+          if [ -z "$remote_object" ] || [ -z "$remote_peeled" ] || [ "$remote_peeled" != "$target" ]; then
+            echo "release: remote tag $VERSION verification failed" >&2
+            exit 1
+          fi
+          git fetch --no-tags --force origin "+$tag_ref:$tag_ref"
+          verify_tag "$tag_ref"
+          echo "release: verified annotated tag $VERSION -> $target"
+      - name: Publish GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node "$RUNNER_TEMP/release-toolkit/publish-release.mjs" \
+            --version "${{ steps.prepare.outputs.version }}" \
+            --target-sha "${{ steps.prepare.outputs.target_sha }}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --assets-dir "$RUNNER_TEMP/release-assets"

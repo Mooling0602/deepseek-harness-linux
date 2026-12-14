@@ -59,7 +59,7 @@ else
 fi
 
 appdir=$work/appimage/DeepSeek-Harness.AppDir
-rm -rf "$appdir" "$out"
+rm -rf "$appdir"
 mkdir -p "$appdir" "$out"
 cp -a "$app/." "$appdir/"
 
@@ -96,5 +96,6 @@ export APPIMAGE_EXTRACT_AND_RUN=${APPIMAGE_EXTRACT_AND_RUN:-1}
 export ARCH=$appimage_arch
 
 outfile=$out/DeepSeek-Harness-$version-$appimage_arch.AppImage
+rm -f "$outfile"
 "$tool" --no-appstream "$appdir" "$outfile"
 echo "appimage: $outfile"

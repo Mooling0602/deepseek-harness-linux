@@ -36,7 +36,7 @@ esac
 
 name=deepseek-harness-$version-linux-$arch
 tree=$work/tarball/$name
-rm -rf "$tree" "$out"
+rm -rf "$tree"
 mkdir -p "$tree" "$out"
 cp -a "$app" "$tree/app"
 
@@ -49,28 +49,46 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-/opt/deepseek-harness}
+case "$prefix" in
+  /*) ;;
+  *) echo "install.sh: PREFIX must be an absolute path" >&2; exit 1 ;;
+esac
+if [ "$prefix" = /opt/deepseek-harness ]; then
+  bindir=/usr/local/bin
+  datadir=/usr/local/share
+else
+  bindir=$prefix/bin
+  datadir=$prefix/share
+fi
 binary=$prefix/deepseek-harness
 
-if [ "$(id -u)" -ne 0 ] && [ "${PREFIX:-}" = "" ]; then
+if [ "$(id -u)" -ne 0 ] && [ "$bindir" = /usr/local/bin ]; then
   echo "install.sh: installing under /opt needs root; run with sudo, or set PREFIX" >&2
   exit 1
 fi
 
-mkdir -p "$prefix"
+mkdir -p "$prefix" "$bindir"
 cp -a "$here/app/." "$prefix/"
 if [ "$(id -u)" -eq 0 ]; then
   chown root:root "$prefix/chrome-sandbox" 2>/dev/null || true
 fi
 chmod 4755 "$prefix/chrome-sandbox" 2>/dev/null || true
 
-mkdir -p /usr/local/bin
-ln -sf "$binary" /usr/local/bin/deepseek-harness
+ln -sf "$binary" "$bindir/deepseek-harness"
 
 if [ -f "$here/deepseek-harness.desktop" ]; then
-  install -D -m 644 "$here/deepseek-harness.desktop" /usr/local/share/applications/deepseek-harness.desktop
+  desktop=$datadir/applications/deepseek-harness.desktop
+  mkdir -p "$datadir/applications"
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      Exec=*) printf 'Exec="%s" %%U\n' "$binary" ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done < "$here/deepseek-harness.desktop" > "$desktop"
+  chmod 644 "$desktop"
 fi
 if [ -f "$here/deepseek-harness.png" ]; then
-  install -D -m 644 "$here/deepseek-harness.png" /usr/local/share/icons/hicolor/512x512/apps/deepseek-harness.png
+  install -D -m 644 "$here/deepseek-harness.png" "$datadir/icons/hicolor/512x512/apps/deepseek-harness.png"
 fi
 
 echo "installed $prefix/deepseek-harness"
@@ -83,10 +101,21 @@ cat > "$tree/uninstall.sh" <<'UNINSTALL'
 set -eu
 
 prefix=${PREFIX:-/opt/deepseek-harness}
+case "$prefix" in
+  /*) ;;
+  *) echo "uninstall.sh: PREFIX must be an absolute path" >&2; exit 1 ;;
+esac
+if [ "$prefix" = /opt/deepseek-harness ]; then
+  bindir=/usr/local/bin
+  datadir=/usr/local/share
+else
+  bindir=$prefix/bin
+  datadir=$prefix/share
+fi
 rm -rf "$prefix"
-rm -f /usr/local/bin/deepseek-harness
-rm -f /usr/local/share/applications/deepseek-harness.desktop
-rm -f /usr/local/share/icons/hicolor/512x512/apps/deepseek-harness.png
+rm -f "$bindir/deepseek-harness"
+rm -f "$datadir/applications/deepseek-harness.desktop"
+rm -f "$datadir/icons/hicolor/512x512/apps/deepseek-harness.png"
 echo "removed $prefix"
 UNINSTALL
 chmod 755 "$tree/uninstall.sh"
@@ -114,7 +143,8 @@ cat > "$tree/README.txt" <<README
 DeepSeek Harness $version for Linux $arch_label
 
 Install:    sudo ./install.sh
-Remove:     sudo ./uninstall.sh
+Custom:     PREFIX=/absolute/path ./install.sh
+Remove:     sudo ./uninstall.sh (or PREFIX=/absolute/path ./uninstall.sh)
 Run:        deepseek-harness
 
 The application in app/ is self-contained: Electron and the Node.js, pnpm and
@@ -123,5 +153,6 @@ requirements are the usual Electron X11/Wayland libraries.
 README
 
 archive=$out/$name.tar.zst
+rm -f "$archive"
 tar --zstd -cf "$archive" -C "$work/tarball" "$name"
 echo "tarball: $archive"

@@ -22,13 +22,14 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 
 第一步按宿主架构构建 payload；可显式设置 `DSH_PACKAGE_ARCH=arm64`（或 `x64`）。如果宿主架构与请求的 payload 不一致会直接拒绝，因为上游流程会执行刚刚准备好的 Electron 与 Python 运行时。各打包脚本从 payload 里的 ELF 启动器读取架构，因此包元数据与文件名始终与其中的二进制一致。格式映射为：`x64` 对应 Debian `amd64`、RPM `x86_64`、pacman `x86_64`、AppImage `x86_64`、tarball `x64`；`arm64` 对应 Debian `arm64`、RPM `aarch64`、pacman `aarch64`、AppImage `aarch64`、tarball `arm64`。
 
-第一步的构建要求：与 payload 架构一致的 Linux x86_64 或 aarch64 宿主、带 corepack 的 Node.js 24、`curl`、`tar`，约 10 GB 空闲磁盘并联网。上游流程会从发布源下载固定版本的 Electron 与 Python/Node 运行时；源码本身由 `package/common/version.json` 中的校验和验证。
+第一步的构建要求：与 payload 架构一致的 Linux x86_64 或 aarch64 宿主、带 corepack 的 `package/common/version.json` 中 `nodeVersion` 精确固定的 Node.js 版本（当前为 `24.22.3`）、`curl`、`tar`，约 10 GB 空闲磁盘并联网。`build-app.sh` 与 CI 工作流都会强制校验该版本。上游流程会从发布源下载固定版本的 Electron 与 Python/Node 运行时；源码本身由 `package/common/version.json` 中的校验和验证。
 
 ## 目录结构
 
 | 路径 | 用途 |
 | --- | --- |
 | `package/common/build-app.sh` | 获取、构建并组装 `package/out/linux-unpacked` |
+| `package/common/downstream-version.json` | 受跟踪的下游发布版本（首次 release commit 前为 `unreleased`），只由 release commit 修改 |
 | `package/common/arch.sh` | 从 payload 的 ELF 启动器读取架构 |
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
 | `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
@@ -40,13 +41,15 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 | `package/appimage/` | AppImage 配方，使用固定版本的 `appimagetool` |
 | `package/tarball/` | 带 `install.sh`/`uninstall.sh` 的便携 `.tar.zst` |
 
-`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。推送的 head commit 标题使用 `chore` 或 `docs` 类型（可带 scope 或 `!` 破坏性标记），或使用 `ci(no-build)`、`ci(no-build)!` 类型时，会跳过构建；普通 `ci` 和 `ci(build)` 仍会构建，手动触发则始终构建。产物作为构建 artifact 上传，发布 Release 仍由人工完成。
+`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。推送的 head commit 标题使用 `chore` 或 `docs` 类型（可带 scope 或 `!` 破坏性标记），或使用 `ci(no-build)`、`ci(no-build)!` 类型时，会跳过构建；普通 `ci` 和 `ci(build)` 仍会构建，手动触发则始终构建。被跳过的推送不会取消更早的构建：工作流不再设置跨 run 取消。产物作为构建 artifact 上传，发布交给 `.github/workflows/release.yml`。
+
+`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。只修改 `package/common/downstream-version.json` 的 `release: v<version>` 提交会触发它；工作流校验受跟踪版本、提交标题、改动文件与 CHANGELOG 小节，等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布，包元数据也继续使用官方版本而不是下游构建后缀。
 
 ## 安装内容
 
 deb、rpm、pacman 三种包使用同一布局：应用位于 `/opt/deepseek-harness`，`/usr/bin/deepseek-harness` 指向它，桌面入口在 `/usr/share/applications`，图标在 `/usr/share/icons/hicolor/512x512/apps`。`chrome-sandbox` 保持 4755 权限，使限制非特权用户命名空间的发行版上 Electron 的 setuid 沙箱仍可用。
 
-AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `install.sh` 与 `uninstall.sh`；默认安装到同样的 `/opt` 布局，设置 `PREFIX` 可改目录。这两种格式无法声明依赖，电脑操作功能所需的系统组件需手动安装：带 dbus、GObject、Pillow、pywayland 绑定的 `python3`，以及 `grim`、`sway`、`dbus`、带 PipeWire 插件的 `gst-launch-1.0`、`rsvg-convert`、`at-spi2-core` 和桌面 portal。
+AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `install.sh` 与 `uninstall.sh`。默认的 root 安装使用 `/opt/deepseek-harness`，并把命令入口、桌面入口和图标注册到 `/usr/local`；设置绝对路径 `PREFIX` 后，应用位于 `$PREFIX`，命令入口与桌面文件位于 `$PREFIX/bin` 和 `$PREFIX/share`，自定义安装不需要写 `/usr/local` 的权限。卸载时使用相同的 `PREFIX`。这两种格式无法声明依赖，电脑操作功能所需的系统组件需手动安装：带 dbus、GObject、Pillow、pywayland 绑定的 `python3`，以及 `grim`、`sway`、`dbus`、带 PipeWire 插件的 `gst-launch-1.0`、`rsvg-convert`、`at-spi2-core` 和桌面 portal。
 
 Debian 12 没有 `python3-pywayland`，所以 deb 把它列为 `Recommends`：包在任何 Debian 版本都能安装，只有该版本会缺少 wlroots 虚拟指针通道（虚拟屏的输入依赖它），X11 与 uinput 输入不受影响。Debian 13、Ubuntu 24.04 及以后、Fedora 和 Arch 都提供该包并会自动安装。
 
@@ -67,4 +70,4 @@ aarch64 的 payload 使用 sharp 的 WebAssembly 后端（`@img/sharp-wasm32`）
 
 ## 升级
 
-`package/common/version.json` 固定上游 revision、源码包校验和、pnpm 版本等元数据。升级时修改该文件后重新构建；补丁锚点移动时构建会明确失败。
+`package/common/version.json` 固定上游 revision、源码包校验和、构建宿主的 Node.js 版本、pnpm 版本及 Nix 所需的元数据。升级时修改该文件后重新构建；补丁锚点移动时构建会明确失败。同步更新 CUA 固定版本及其校验和，使其继续匹配上游兼容补丁。

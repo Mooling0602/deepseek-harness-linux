@@ -27,7 +27,8 @@
 #      native sharp fork upstream uses has no arm64 build.
 #
 # Requirements: a Linux host of the target architecture (x86_64 for x64,
-# aarch64 for arm64), Node 24 (with corepack), curl, tar and network access.
+# aarch64 for arm64), the pinned Node version (with corepack), curl, tar and
+# network access.
 # DSH_PACKAGE_ARCH defaults to the host architecture. The upstream pipeline
 # downloads Electron and the pinned Python/Node runtimes from their release
 # feeds.
@@ -50,8 +51,15 @@ version=$(json version)
 rev=$(json rev)
 src_sha=$(json srcSha256)
 pnpm_version=$(json pnpmVersion)
+node_version=$(json nodeVersion)
 cua_rev=$(json cuaRev)
 cua_sha=$(json cuaSha256)
+
+host_node=$(node -p 'process.versions.node')
+if [ "$host_node" != "$node_version" ]; then
+  echo "build-app: Node.js $node_version is required (found $host_node)" >&2
+  exit 1
+fi
 
 case "${DSH_PACKAGE_ARCH:-$(node -p 'process.arch')}" in
   x64 | x86_64 | amd64) arch=x64 ;;

@@ -29,7 +29,7 @@ package/common/build-app.sh   # once
 package/deb/build.sh          # then per format
 ```
 
-Both x86_64 and aarch64 are supported. The `.github/workflows/packages.yml` workflow builds each payload natively on the matching GitHub-hosted architecture, runs the deb and rpm builds inside Debian and Fedora containers, and builds the Arch package on the matching runner using libarchive and zstd. It runs on pushes to `main` except when the head commit uses a no-build type documented in the packaging README, and manual dispatch always builds; releases are published by hand. See [the packaging README](package/README.md).
+Both x86_64 and aarch64 are supported. The `.github/workflows/packages.yml` workflow builds each payload natively on the matching GitHub-hosted architecture, runs the deb and rpm builds inside Debian and Fedora containers, and builds the Arch package on the matching runner using libarchive and zstd. It runs on pushes to `main` except when the head commit uses a no-build type documented in the packaging README, and manual dispatch always builds; skipped pushes no longer cancel another build. A `release: v<version>` commit on `main` is validated by `.github/workflows/release.yml`, which waits for that commit's CI runs, collects the successfully produced final packages, creates the annotated tag and publishes the GitHub Release from the matching CHANGELOG section. Manual release dispatch only repairs missing assets and never rebuilds or overwrites an existing Release. See [the packaging README](package/README.md) and [the release conventions](AGENTS.md).
 
 ## Nix
 

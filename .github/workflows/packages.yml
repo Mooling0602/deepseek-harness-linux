@@ -13,10 +13,6 @@ on:
       - main
   workflow_dispatch:
 
-concurrency:
-  group: linux-packages-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   # Skip commits that cannot change the packaged code. chore and docs include
   # optional scopes and breaking markers; only ci with the no-build scope opts
@@ -49,9 +45,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - name: Read pinned Node.js version
+        id: node
+        run: echo "version=$(jq -r .nodeVersion package/common/version.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: ${{ steps.node.outputs.version }}
       - name: Enable corepack
         run: corepack enable
       - name: Cache pnpm store
