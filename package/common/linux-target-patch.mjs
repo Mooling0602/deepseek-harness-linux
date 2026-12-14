@@ -41,6 +41,11 @@ const patches = [
         from: "  if (target === 'win-x64' || target === 'linux-x64') {",
         to: "  if (target === 'win-x64' || target.startsWith('linux-')) {",
       },
+      {
+        label: 'linux-arm64 unpacked output directory name',
+        from: "    const root = join(artifacts, windows ? 'win-unpacked' : 'linux-unpacked')",
+        to: "    const root = join(artifacts, windows ? 'win-unpacked' : target === 'linux-arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked')",
+      },
     ],
   },
   {

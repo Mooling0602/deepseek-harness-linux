@@ -150,9 +150,15 @@ pnpm install --frozen-lockfile --store-dir "$work/pnpm-store"
 echo "build-app: building and assembling the Desktop payload"
 pnpm --filter @deepseek-ai/dsh-desktop run "package:linux:$arch:local" -- --dir
 
-unpacked=$src/apps/desktop/.desktop-build/targets/linux-$arch/unsigned-artifacts/linux-unpacked
+# electron-builder keeps the x64 directory name, but includes the architecture
+# in the unpacked directory name of non-x64 Linux targets.
+unpacked_dir=linux-unpacked
+if [ "$arch" = arm64 ]; then
+  unpacked_dir=linux-arm64-unpacked
+fi
+unpacked=$src/apps/desktop/.desktop-build/targets/linux-$arch/unsigned-artifacts/$unpacked_dir
 if [ ! -x "$unpacked/deepseek-harness" ]; then
-  echo "build-app: packaging pipeline left no linux-unpacked tree at $unpacked" >&2
+  echo "build-app: packaging pipeline left no unpacked tree at $unpacked" >&2
   exit 1
 fi
 
