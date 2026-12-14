@@ -5,9 +5,9 @@
 # directory: the application tree produced here. The tree is the upstream
 # Electron application with its self-contained runtime (Electron, Node, pnpm,
 # Python and the dsh payload), assembled by the upstream packaging pipeline, so
-# it runs on any Linux x86_64 distribution without Nix.
+# it runs on Linux x86_64 or aarch64 distributions without Nix.
 #
-# Two changes apply on top of the upstream build:
+# These changes apply on top of the upstream build:
 #
 #   1. `asar: false`. The Linux behaviour patches under src/ rewrite the shipped
 #      main process bundle (`resources/app/lib/main.js`) and assemble a Linux
@@ -21,9 +21,16 @@
 #      for what each one restores), plus the Computer Use bundle wired by
 #      desktop-cua-linux.mjs.
 #
-# Requirements: Linux x86_64, Node 24 (with corepack), curl, tar and network
-# access. The upstream pipeline downloads Electron and the pinned Python/Node
-# runtimes from their release feeds.
+#   3. The pinned upstream packaging scripts are widened from linux-x64 to
+#      linux-arm64 as well by linux-target-patch.mjs. On arm64 that patch also
+#      gives the runtime sharp's WebAssembly backend, because the Electron-safe
+#      native sharp fork upstream uses has no arm64 build.
+#
+# Requirements: a Linux host of the target architecture (x86_64 for x64,
+# aarch64 for arm64), Node 24 (with corepack), curl, tar and network access.
+# DSH_PACKAGE_ARCH defaults to the host architecture. The upstream pipeline
+# downloads Electron and the pinned Python/Node runtimes from their release
+# feeds.
 #
 # Usage: package/common/build-app.sh
 # Result: package/out/linux-unpacked (plus package/out/.build-info).
@@ -46,10 +53,27 @@ pnpm_version=$(json pnpmVersion)
 cua_rev=$(json cuaRev)
 cua_sha=$(json cuaSha256)
 
+case "${DSH_PACKAGE_ARCH:-$(node -p 'process.arch')}" in
+  x64 | x86_64 | amd64) arch=x64 ;;
+  arm64 | aarch64) arch=arm64 ;;
+  *)
+    echo "build-app: unsupported DSH_PACKAGE_ARCH value; use x64 or arm64" >&2
+    exit 1
+    ;;
+esac
+host_arch=$(node -p 'process.arch')
+if [ "$host_arch" != "$arch" ]; then
+  echo "build-app: the $arch payload must be built on a Linux $arch host (this one is $host_arch)" >&2
+  exit 1
+fi
+
 src=$work/src
 archive=$work/deepseek-harness-$rev.tar.gz
 
-if [ ! -d "$src" ]; then
+# A work tree left by an earlier pin is stale; source trees are cheap to
+# re-extract and must never quietly build the previous upstream revision.
+if [ ! -f "$src/.dsh-package-rev" ] || [ "$(cat "$src/.dsh-package-rev")" != "$rev" ]; then
+  rm -rf "$src"
   mkdir -p "$work"
   if [ ! -f "$archive" ]; then
     echo "build-app: downloading deepseek-harness $version ($rev)"
@@ -63,6 +87,7 @@ if [ ! -d "$src" ]; then
   fi
   tar -xzf "$archive" -C "$work"
   mv "$work/deepseek-harness-$rev" "$src"
+  printf '%s\n' "$rev" > "$src/.dsh-package-rev"
 fi
 
 # Keep every cache the build writes inside the work directory, so a checkout
@@ -76,7 +101,7 @@ export CI=true
 export DSH_TELEMETRY_DISABLED=1
 export DSH_CLIENT_COMMIT_HASH=$rev
 export DSH_DESKTOP_TARGET_PLATFORM=linux
-export DSH_DESKTOP_TARGET_ARCH=x64
+export DSH_DESKTOP_TARGET_ARCH=$arch
 export DSH_DESKTOP_APP_ID=com.deepseek.harness
 export DSH_DESKTOP_PACKAGE_CACHE_DIR=$work/desktop-cache
 mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$work/desktop-cache"
@@ -110,6 +135,10 @@ patch_source() {
   # directory itself in this unpacked layout. Accept both so the packaged CLI
   # keeps finding resources/runtime.
   node "$here/host-cli-patch.mjs" "$src/apps/desktop-host/src/cli.ts"
+
+  # Upstream's desktop packaging accepts linux-x64 only; the primary-runtime
+  # lock and native/system packages already ship arm64.
+  node "$here/linux-target-patch.mjs" "$src"
 }
 
 patch_source
@@ -119,9 +148,9 @@ echo "build-app: installing workspace dependencies (pnpm $pnpm_version)"
 pnpm install --frozen-lockfile --store-dir "$work/pnpm-store"
 
 echo "build-app: building and assembling the Desktop payload"
-pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:local -- --dir
+pnpm --filter @deepseek-ai/dsh-desktop run "package:linux:$arch:local" -- --dir
 
-unpacked=$src/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/linux-unpacked
+unpacked=$src/apps/desktop/.desktop-build/targets/linux-$arch/unsigned-artifacts/linux-unpacked
 if [ ! -x "$unpacked/deepseek-harness" ]; then
   echo "build-app: packaging pipeline left no linux-unpacked tree at $unpacked" >&2
   exit 1
@@ -165,6 +194,6 @@ else
   echo "build-app: skipping the Linux Computer Use backend (DSH_PACKAGE_CUA=0)"
 fi
 
-printf '%s\n' "$version $rev" > "$out/.build-info"
+printf '%s\n' "$version $rev $arch" > "$out/.build-info"
 
 echo "build-app: assembled $out/linux-unpacked ($(du -sh "$out/linux-unpacked" | cut -f1))"

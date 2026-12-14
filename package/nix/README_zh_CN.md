@@ -10,7 +10,7 @@
 |---|---|---|
 | `deepseek-harness` | [`npm/`](npm) | 从官方 npm tarball 装配的 `dsh`，通过被 pin 的 `package-lock.json` 解析依赖 |
 | `deepseek-harness-git` | [`git/`](git) | 从上游 `dsh-v*` 标签 tarball 构建的 `dsh`，通过随包维护的 `pnpm-lock.yaml` 解析依赖；桌面包复用它 |
-| `deepseek-harness-desktop` | [`desktop/`](desktop) | 从上游 `apps/desktop` 装配的 Linux Electron 桌面应用（仅 `x86_64-linux`） |
+| `deepseek-harness-desktop` | [`desktop/`](desktop) | 从上游 `apps/desktop` 装配的 Linux Electron 桌面应用（`x86_64-linux` 与 `aarch64-linux`） |
 
 每个目录都有自己的 README 说明设计：构建做了什么、守住了哪条不变量、为什么。若你是为打包好的应用而来，先看 [`desktop`](desktop/README_zh_CN.md)。
 

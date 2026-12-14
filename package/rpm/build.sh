@@ -3,6 +3,7 @@
 #
 # Usage: package/rpm/build.sh [app-dir] [output-dir]
 # Defaults: package/out/linux-unpacked and package/out.
+# The payload architecture (x64 or arm64) is read from its launcher ELF.
 # Requires: rpmbuild (rpm-build on Fedora, rpm on Debian/Ubuntu).
 set -euo pipefail
 
@@ -22,10 +23,17 @@ if ! command -v rpmbuild > /dev/null; then
   exit 1
 fi
 
+source "$root/package/common/arch.sh"
+arch=$(payload_arch "$app")
+case "$arch" in
+  x64) rpm_arch=x86_64; arch_label='x86_64' ;;
+  arm64) rpm_arch=aarch64; arch_label='aarch64' ;;
+esac
+
 stage=$work/rpm/stage
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"
 
-# RPM versions cannot contain '-': 0.3.0-rc.1 becomes Version 0.3.0 with the
+# RPM versions cannot contain '-': 0.3.0-rc.2 becomes Version 0.3.0 with the
 # pre-release suffix in Release, which sorts below the final 0.3.0 package.
 rpm_version=${version%%-*}
 if [ "$rpm_version" = "$version" ]; then
@@ -54,7 +62,7 @@ Release: $rpm_release
 Summary: Open-source agent harness and CLI developed by DeepSeek AI
 License: MIT
 URL: https://github.com/deepseek-ai/deepseek-harness
-BuildArch: x86_64
+BuildArch: $rpm_arch
 Requires: gtk3
 Requires: nss
 Requires: alsa-lib
@@ -109,7 +117,7 @@ cp -a %{stage}/. %{buildroot}/
 
 %changelog
 * $changelog_date Mooling0602 <mooling0602@users.noreply.github.com> - $rpm_version-$rpm_release
-- Package the upstream $version Desktop application for Linux x86_64.
+- Package the upstream $version Desktop application for Linux $arch_label.
 SPEC
 
 rpmbuild -bb --define "_topdir $topdir" --define "_tmppath ${TMPDIR:-/tmp}" \

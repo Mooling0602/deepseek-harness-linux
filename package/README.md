@@ -1,6 +1,6 @@
 # Distribution packages
 
-These scripts package DeepSeek Harness for Linux distributions, without Nix. They produce the same self-contained Desktop application the official release ships: Electron, plus pinned Node.js, pnpm and Python runtimes inside the payload, so nothing has to be installed into the host except the X11/Wayland libraries Electron links against.
+These scripts package DeepSeek Harness for Linux distributions, without Nix. They produce the same self-contained Desktop application the official release ships: Electron, plus pinned Node.js, pnpm and Python runtimes inside the payload, so nothing has to be installed into the host except the X11/Wayland libraries Electron links against. Both x86_64 and aarch64 are supported.
 
 The work is split in two stages. `package/common/build-app.sh` builds one portable application directory from the pinned upstream source; each `package/<format>/build.sh` turns that directory into a native package.
 
@@ -11,31 +11,35 @@ The work is split in two stages. `package/common/build-app.sh` builds one portab
 package/common/build-app.sh
 
 # 2. Package it (run on the distribution that consumes it)
-package/deb/build.sh       # package/out/deepseek-harness_<version>_amd64.deb
-package/rpm/build.sh       # package/out/deepseek-harness-<version>-<release>.x86_64.rpm
-package/pacman/build.sh    # package/out/deepseek-harness-<version>-1-x86_64.pkg.tar.zst
-package/appimage/build.sh  # package/out/DeepSeek-Harness-<version>-x86_64.AppImage
-package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-x64.tar.zst
+package/deb/build.sh       # package/out/deepseek-harness_<version>_<amd64|arm64>.deb
+package/rpm/build.sh       # package/out/deepseek-harness-<version>-<release>.<x86_64|aarch64>.rpm
+package/pacman/build.sh    # package/out/deepseek-harness-<version>-1-<x86_64|aarch64>.pkg.tar.zst
+package/appimage/build.sh  # package/out/DeepSeek-Harness-<version>-<x86_64|aarch64>.AppImage
+package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|arm64>.tar.zst
 ```
 
 Each packaging script takes optional `<app-dir>` and `<output-dir>` arguments and defaults to `package/out/linux-unpacked` and `package/out`.
 
-Build requirements for stage 1: Linux x86_64, Node.js 24 with corepack, `curl`, `tar`, about 10 GB free disk space and network access. The upstream pipeline downloads the pinned Electron and Python/Node runtime archives from their release feeds; the sources themselves are verified against `package/common/version.json`.
+Stage 1 builds the payload for the host architecture; set `DSH_PACKAGE_ARCH=arm64` (or `x64`) to be explicit. It refuses a host whose architecture differs from the requested payload, because the upstream pipeline executes the freshly prepared Electron and Python runtimes. Each packaging script reads the architecture from the ELF launcher inside the payload, so the package metadata and file names always match the binary they contain. The formats map `x64` to Debian `amd64`/RPM `x86_64`/pacman `x86_64`/AppImage `x86_64`/tarball `x64`, and `arm64` to Debian `arm64`/RPM `aarch64`/pacman `aarch64`/AppImage `aarch64`/tarball `arm64`.
+
+Build requirements for stage 1: a Linux x86_64 or aarch64 host matching the payload, Node.js 24 with corepack, `curl`, `tar`, about 10 GB free disk space and network access. The upstream pipeline downloads the pinned Electron and Python/Node runtime archives from their release feeds; the sources themselves are verified against `package/common/version.json`.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
 | `package/common/build-app.sh` | Fetch, build and assemble `package/out/linux-unpacked` |
+| `package/common/arch.sh` | Read the payload architecture from its ELF launcher |
 | `package/common/stage-tree.sh` | Lay out the payload at `/opt/deepseek-harness` for the package managers |
 | `package/common/host-cli-patch.mjs` | Teach the packaged Host CLI where the unpacked runtime lives |
+| `package/common/linux-target-patch.mjs` | Widen the pinned upstream packaging scripts to linux-arm64 and wire arm64's sharp backend |
 | `package/deb/` | Debian/Ubuntu `dpkg-deb` recipe |
 | `package/rpm/` | Fedora/RHEL `rpmbuild` recipe |
 | `package/pacman/` | Arch `pacman` archive recipe |
 | `package/appimage/` | AppImage recipe with a pinned `appimagetool` |
 | `package/tarball/` | Portable `.tar.zst` with `install.sh`/`uninstall.sh` |
 
-`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once on Ubuntu, then each format is built inside its distribution (Debian, Fedora, Arch containers). It runs on every push to `main` and on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
+`.github/workflows/packages.yml` runs the same scripts on GitHub Actions: the payload is built once per architecture on GitHub-hosted x64 (`ubuntu-24.04`) and arm64 (`ubuntu-24.04-arm`) runners, then each format is built natively inside its distribution (Debian, Fedora, Arch containers on the matching architecture). Artifacts are named `<format>-x64` and `<format>-arm64`. It runs on every push to `main` and on manual dispatch; the workflow uploads the packages as build artifacts and leaves publishing a release to hand.
 
 ## What gets installed
 
@@ -45,7 +49,7 @@ The AppImage bundles the same tree and runs from anywhere. The tarball unpacks t
 
 Debian 12 does not ship `python3-pywayland`, so the deb treats it as a `Recommends`: the package installs everywhere, and the wlroots virtual-pointer channel (used by the virtual screen's input) reports itself unavailable only on that release. Debian 13, Ubuntu 24.04 and later, Fedora and Arch provide it and pull it in automatically. X11 and uinput input keep working without it.
 
-Package versions follow the upstream version: `0.3.0-rc.1` becomes `0.3.0rc1` for Arch and `0.3.0` with a pre-release `Release:` suffix for RPM; the Debian package keeps the literal upstream version.
+Package versions follow the upstream version: `0.3.0-rc.2` becomes `0.3.0rc2` for Arch and `0.3.0` with a pre-release `Release:` suffix for RPM; the Debian package keeps the literal upstream version.
 
 ## The Linux patches
 
@@ -57,6 +61,8 @@ Package versions follow the upstream version: `0.3.0-rc.1` becomes `0.3.0rc1` fo
 - `desktop-cua-linux.mjs` (with `package/common/cua-linux.mjs`): the Linux Computer Use backend from [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) is wired into the bundled CUA bundle, sharing one compatibility-patched `dsh-cua` provider with the official ui-cua plugin. The backend's Python and AT-SPI/compositor tools are declared as package dependencies instead of being bundled.
 
 The scripts fail the build when the upstream bundle no longer matches the anchors they were written against, so an upstream bump cannot silently drop a behaviour.
+
+On aarch64 the payload uses sharp's WebAssembly backend (`@img/sharp-wasm32`) instead of a native libvips addon. The native backend's bundled GLib collides with Electron's on Linux; upstream solves that on x64 with the native `@janhapke/sharp-electron` fork, which has no arm64 build. `package/common/linux-target-patch.mjs` therefore excludes the arm64 native backend during upstream runtime preparation and installs the pinned WebAssembly packages, and upstream's own runtime smoke test exercises an image round trip through them before packaging. The patch fails loudly when upstream anchors or sharp's pinned version move.
 
 ## Updating
 

@@ -15,8 +15,9 @@
   outputs = { self, nixpkgs, importPnpmLock }: let
     # Every package in this repository is assembled for Linux only (the desktop
     # package's Electron shell and the CLI's bwrap sandbox are the constraints),
-    # so the set is not widened to platforms that cannot build it.
-    forAllSystems = nixpkgs.lib.genAttrs [ "x86_64-linux" ];
+    # so the set is not widened to platforms that cannot build it. Both Linux
+    # architectures the distro packages support are declared here as well.
+    forAllSystems = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ];
     pkgsFor = system: import nixpkgs {
       inherit system;
       config.allowUnfree = true;

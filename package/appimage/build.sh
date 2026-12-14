@@ -3,10 +3,11 @@
 #
 # The AppImage embeds the whole application directory (Electron and the pinned
 # Node/pnpm/Python runtimes), so it runs on any glibc Linux x86_64 distribution
-# without installing dependencies.
+# or aarch64 distribution without installing dependencies.
 #
 # Usage: package/appimage/build.sh [app-dir] [output-dir]
 # Defaults: package/out/linux-unpacked and package/out.
+# The payload architecture (x64 or arm64) is read from its launcher ELF.
 # Requires: appimagetool on PATH, or network access to download the pinned
 # release into package/.work.
 set -euo pipefail
@@ -23,17 +24,30 @@ if [ -z "$version" ]; then
   exit 1
 fi
 
+source "$root/package/common/arch.sh"
+arch=$(payload_arch "$app")
 appimagetool_version=1.9.1
-appimagetool_sha256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+case "$arch" in
+  x64)
+    appimage_arch=x86_64
+    appimagetool_asset=appimagetool-x86_64.AppImage
+    appimagetool_sha256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+    ;;
+  arm64)
+    appimage_arch=aarch64
+    appimagetool_asset=appimagetool-aarch64.AppImage
+    appimagetool_sha256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+    ;;
+esac
 
 if command -v appimagetool > /dev/null; then
   tool=$(command -v appimagetool)
 else
-  tool=$work/appimagetool-x86_64.AppImage
+  tool=$work/$appimagetool_asset
   if [ ! -x "$tool" ]; then
     mkdir -p "$work"
     curl -fsSL --retry 3 -o "$tool.part" \
-      "https://github.com/AppImage/appimagetool/releases/download/$appimagetool_version/appimagetool-x86_64.AppImage"
+      "https://github.com/AppImage/appimagetool/releases/download/$appimagetool_version/$appimagetool_asset"
     mv "$tool.part" "$tool"
     chmod +x "$tool"
   fi
@@ -79,8 +93,8 @@ ENTRY
 # The static AppImage runtime needs no libfuse2; extract-and-run only matters
 # when the build host has no FUSE for running appimagetool itself.
 export APPIMAGE_EXTRACT_AND_RUN=${APPIMAGE_EXTRACT_AND_RUN:-1}
-export ARCH=x86_64
+export ARCH=$appimage_arch
 
-outfile=$out/DeepSeek-Harness-$version-x86_64.AppImage
+outfile=$out/DeepSeek-Harness-$version-$appimage_arch.AppImage
 "$tool" --no-appstream "$appdir" "$outfile"
 echo "appimage: $outfile"

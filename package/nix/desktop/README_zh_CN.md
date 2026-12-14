@@ -6,9 +6,9 @@
 即上游
 [`apps/desktop`](https://github.com/deepseek-ai/deepseek-harness/tree/master/apps/desktop)
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
-本包为 `x86_64-linux` 产出等价的运行时目录树。
+本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.3.0-rc.1（跟随 [`deepseek-harness-git`](../git)）。
+当前版本：0.3.0-rc.2（跟随 [`deepseek-harness-git`](../git)）。
 
 ## 这是什么
 
@@ -337,8 +337,9 @@ environment.systemPackages = [
 
 ## 说明与限制
 
-- **仅 `x86_64-linux`。** 本包沿用上游 Electron 构建的桌面布局；尚未在其他系统
-  上验证过装配，因此不作声明。
+- **Linux x86_64 与 aarch64。** 两种架构使用同一套装配流程；`sharpLibvips`
+  按宿主 CPU 选择 sharp 的原生插件。发行版包的 CI 会构建并打包 arm64 payload，
+  但 Nix 构建不在该工作流内。
 - **闭包体积。** 产物自身约 384 MB（其中 Electron 二进制约 258 MB）。运行时它会复用
   `deepseek-harness-git` 的 store 目录树来承载内置 dsh 负载，因此两个包共享同一份
   应用，而非各自复制。

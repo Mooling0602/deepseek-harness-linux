@@ -1,7 +1,7 @@
 {
-  "version": "0.3.0-rc.1",
-  "rev": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
-  "srcSha256": "1aab073c551afc35684f62baa29a0c4a12b51992baf674c36cfbecefdef50505",
+  "version": "0.3.0-rc.2",
+  "rev": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+  "srcSha256": "a467ded492c002ec560c745b571e9e2461ee84c1fddd9ee02371c6d3f9487cac",
   "pnpmVersion": "11.28.5",
   "nodeVersion": "24.22.3",
   "cuaRev": "a5be2a912364d1898803a35d74dd49e790a24bbc",

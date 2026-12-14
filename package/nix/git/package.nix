@@ -219,9 +219,9 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     maintainers = [ ];
     mainProgram = "dsh";
-    # Only x86_64-linux has been verified; widen after testing elsewhere
-    # (node-pty ships prebuilds for linux/darwin x64+arm64, so the tree in
-    # principle works on those too).
-    platforms = [ "x86_64-linux" ];
+    # The Linux distro packages build and test both architectures from this
+    # same upstream tree; node-pty and the other native dependencies ship
+    # prebuilds for x86_64 and aarch64.
+    platforms = [ "x86_64-linux" "aarch64-linux" ];
   };
 })

@@ -7,6 +7,7 @@
 #
 # Usage: package/tarball/build.sh [app-dir] [output-dir]
 # Defaults: package/out/linux-unpacked and package/out.
+# The payload architecture (x64 or arm64) is read from its launcher ELF.
 # Requires: tar with zstd support, or zstd on PATH.
 set -euo pipefail
 
@@ -26,7 +27,14 @@ if [ ! -x "$app/deepseek-harness" ]; then
   exit 1
 fi
 
-name=deepseek-harness-$version-linux-x64
+source "$root/package/common/arch.sh"
+arch=$(payload_arch "$app")
+case "$arch" in
+  x64) arch_label=x86_64 ;;
+  arm64) arch_label=aarch64 ;;
+esac
+
+name=deepseek-harness-$version-linux-$arch
 tree=$work/tarball/$name
 rm -rf "$tree" "$out"
 mkdir -p "$tree" "$out"
@@ -103,7 +111,7 @@ if [ -f "$app/resources/icon.png" ]; then
 fi
 
 cat > "$tree/README.txt" <<README
-DeepSeek Harness $version for Linux x86_64
+DeepSeek Harness $version for Linux $arch_label
 
 Install:    sudo ./install.sh
 Remove:     sudo ./uninstall.sh

@@ -45,6 +45,7 @@ let
   # that package to be built just to evaluate this one.
   versionData = lib.importJSON ../git/hashes.json;
   inherit (versionData) version pnpmVersion;
+  sharpCpu = if stdenvNoCC.hostPlatform.isAarch64 then "arm64" else "x64";
 
   # deepseek-harness-git installs the repository tree under $out/lib/<pname>,
   # not at the store root (see its installPhase).
@@ -279,7 +280,7 @@ let
 
     installPhase = ''
       runHook preInstall
-      addon="$(ls ${outPath}/node_modules/.pnpm/@img+sharp-linux-x64@*/node_modules/@img/sharp-linux-x64/lib/sharp-linux-x64-*.node)"
+      addon="$(ls ${outPath}/node_modules/.pnpm/@img+sharp-linux-${sharpCpu}@*/node_modules/@img/sharp-linux-${sharpCpu}/lib/sharp-linux-${sharpCpu}-*.node)"
       if [ "$(printf '%s\n' "$addon" | wc -l)" -ne 1 ]; then
         echo "desktop: expected exactly one sharp addon under ${outPath}/node_modules/.pnpm, got: $addon" >&2
         exit 1

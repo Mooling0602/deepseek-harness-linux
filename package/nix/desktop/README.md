@@ -6,9 +6,9 @@
 **desktop application** — the Electron shell from upstream
 [`apps/desktop`](https://github.com/deepseek-ai/deepseek-harness/tree/master/apps/desktop),
 repacked for Linux. Upstream ships installers for Windows and macOS only; this
-package produces the equivalent runtime tree for `x86_64-linux`.
+package produces the equivalent runtime tree for `x86_64-linux` and `aarch64-linux`.
 
-Current version: 0.3.0-rc.1 (follows [`deepseek-harness-git`](../git)).
+Current version: 0.3.0-rc.2 (follows [`deepseek-harness-git`](../git)).
 
 ## What this is
 
@@ -420,9 +420,10 @@ environment.systemPackages = [ inputs.deepseek-harness-linux.packages.${pkgs.sys
 
 ## Notes and limitations
 
-- **`x86_64-linux` only.** The package inherits the desktop layout from
-  upstream's Electron build; other systems are not declared because the
-  assembly has not been verified there.
+- **Linux x86_64 and aarch64.** Both architectures use the same assembly;
+  `sharpLibvips` selects the sharp native addon of the host CPU. The distro
+  package CI builds and packages arm64 payloads, while Nix builds are not part
+  of that workflow.
 - **Closure size.** The output itself is ~384 MB (the Electron binary is
   ~258 MB of it). At runtime it reuses the `deepseek-harness-git` store tree
   for the bundled dsh payload, so the two packages share one copy of the

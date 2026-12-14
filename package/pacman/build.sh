@@ -8,6 +8,7 @@
 #
 # Usage: package/pacman/build.sh [app-dir] [output-dir]
 # Defaults: package/out/linux-unpacked and package/out.
+# The payload architecture (x64 or arm64) is read from its launcher ELF.
 # Requires: bsdtar (libarchive) and zstd; GNU tar with zstd support is accepted.
 set -euo pipefail
 
@@ -23,7 +24,14 @@ if [ -z "$version" ]; then
   exit 1
 fi
 
-# Arch package versions cannot contain '-'; 0.3.0-rc.1 becomes 0.3.0rc1, which
+source "$root/package/common/arch.sh"
+arch=$(payload_arch "$app")
+case "$arch" in
+  x64) pkg_arch=x86_64 ;;
+  arm64) pkg_arch=aarch64 ;;
+esac
+
+# Arch package versions cannot contain '-'; 0.3.0-rc.2 becomes 0.3.0rc2, which
 # sorts below the final 0.3.0.
 pkgver=${version%%-*}
 if [ "$pkgver" != "$version" ]; then
@@ -48,7 +56,7 @@ url = https://github.com/deepseek-ai/deepseek-harness
 builddate = $builddate
 packager = Mooling0602 <mooling0602@users.noreply.github.com>
 size = $installed_bytes
-arch = x86_64
+arch = $pkg_arch
 license = MIT
 depend = gtk3
 depend = nss
@@ -88,7 +96,7 @@ PKGINFO
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-pkg=$out/deepseek-harness-${pkgver}-${pkgrel}-x86_64.pkg.tar.zst
+pkg=$out/deepseek-harness-${pkgver}-${pkgrel}-${pkg_arch}.pkg.tar.zst
 
 cd "$stage"
 if command -v bsdtar > /dev/null; then

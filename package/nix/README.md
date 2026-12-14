@@ -10,7 +10,7 @@ Nix packaging for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 |---|---|---|
 | `deepseek-harness` | [`npm/`](npm) | `dsh` assembled from the official npm tarball, resolved through a pinned `package-lock.json` |
 | `deepseek-harness-git` | [`git/`](git) | `dsh` built from the upstream `dsh-v*` tag tarball, resolved through a vendored `pnpm-lock.yaml`; the base the desktop package reuses |
-| `deepseek-harness-desktop` | [`desktop/`](desktop) | the Electron desktop application assembled for Linux from upstream `apps/desktop` (`x86_64-linux` only) |
+| `deepseek-harness-desktop` | [`desktop/`](desktop) | the Electron desktop application assembled for Linux from upstream `apps/desktop` (`x86_64-linux` and `aarch64-linux`) |
 
 Each directory has its own README with the design notes: what the build does, which invariant it enforces and why. Start with [`desktop`](desktop/README.md) if you are here for the packaged application.
 

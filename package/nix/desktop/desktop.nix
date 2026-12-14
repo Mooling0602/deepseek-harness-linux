@@ -653,7 +653,7 @@ stdenvNoCC.mkDerivation {
     homepage = "https://github.com/deepseek-ai/deepseek-harness";
     license = lib.licenses.mit;
     sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
-    platforms = [ "x86_64-linux" ];
+    platforms = [ "x86_64-linux" "aarch64-linux" ];
     mainProgram = "deepseek-harness";
   };
 }

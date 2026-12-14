@@ -1,10 +1,11 @@
 name: Linux packages
 
-# Build the self-contained Desktop payload once, then package it natively on
-# each target distribution: the deb job runs in Debian, the rpm job in Fedora
-# and the pacman job in Arch. No Nix is involved. Builds run on every push to
-# main and on manual dispatch; releases are published by hand, so nothing is
-# keyed to tags.
+# Build the self-contained Desktop payload once per architecture, then package
+# it natively on each target distribution: the deb job runs in Debian, the rpm
+# job in Fedora and the pacman job in Arch. No Nix is involved. Both x86_64 and
+# aarch64 payloads are built on the matching GitHub-hosted architecture. Builds
+# run on every push to main and on manual dispatch; releases are published by
+# hand, so nothing is keyed to tags.
 on:
   push:
     branches:
@@ -17,8 +18,16 @@ concurrency:
 
 jobs:
   payload:
-    name: Build application payload
-    runs-on: ubuntu-24.04
+    name: Build application payload (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,22 +41,32 @@ jobs:
           path: |
             package/.work/pnpm-store
             package/.work/corepack
-          key: pnpm-${{ hashFiles('package/common/version.json') }}-${{ runner.os }}
+          key: pnpm-${{ hashFiles('package/common/version.json') }}-${{ runner.os }}-${{ matrix.arch }}
       - name: Build application payload
+        env:
+          DSH_PACKAGE_ARCH: ${{ matrix.arch }}
         run: package/common/build-app.sh
       - name: Pack payload
         run: tar -C package/out -czf package/out/payload.tar.gz linux-unpacked
       - name: Upload payload
         uses: actions/upload-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: package/out/payload.tar.gz
           compression-level: 0
 
   deb:
-    name: Debian package
+    name: Debian package (${{ matrix.arch }})
     needs: payload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     container: debian:12
     steps:
       - name: Install packaging tools
@@ -57,7 +76,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: payload
       - name: Unpack payload
         run: tar -xzf payload/payload.tar.gz -C payload
@@ -66,13 +85,21 @@ jobs:
           bash package/deb/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
-          name: deb
+          name: deb-${{ matrix.arch }}
           path: package/out/*.deb
 
   rpm:
-    name: Fedora package
+    name: Fedora package (${{ matrix.arch }})
     needs: payload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     container: fedora:latest
     steps:
       - name: Install packaging tools
@@ -81,7 +108,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: payload
       - name: Unpack payload
         run: tar -xzf payload/payload.tar.gz -C payload
@@ -90,13 +117,21 @@ jobs:
           bash package/rpm/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
-          name: rpm
+          name: rpm-${{ matrix.arch }}
           path: package/out/*.rpm
 
   pacman:
-    name: Arch package
+    name: Arch package (${{ matrix.arch }})
     needs: payload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     container: archlinux:latest
     steps:
       - name: Install packaging tools
@@ -105,7 +140,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: payload
       - name: Unpack payload
         run: tar -xzf payload/payload.tar.gz -C payload
@@ -114,18 +149,26 @@ jobs:
           bash package/pacman/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
-          name: pacman
+          name: pacman-${{ matrix.arch }}
           path: package/out/*.pkg.tar.zst
 
   appimage:
-    name: AppImage
+    name: AppImage (${{ matrix.arch }})
     needs: payload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: payload
       - name: Unpack payload
         run: tar -xzf payload/payload.tar.gz -C payload
@@ -134,18 +177,26 @@ jobs:
           bash package/appimage/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
-          name: appimage
+          name: appimage-${{ matrix.arch }}
           path: package/out/*.AppImage
 
   tarball:
-    name: Tarball
+    name: Tarball (${{ matrix.arch }})
     needs: payload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: payload
+          name: payload-${{ matrix.arch }}
           path: payload
       - name: Unpack payload
         run: tar -xzf payload/payload.tar.gz -C payload
@@ -154,5 +205,5 @@ jobs:
           bash package/tarball/build.sh payload/linux-unpacked package/out
       - uses: actions/upload-artifact@v4
         with:
-          name: tarball
+          name: tarball-${{ matrix.arch }}
           path: package/out/*.tar.zst
