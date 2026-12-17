@@ -7,7 +7,7 @@
 // unchanged.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -223,6 +223,11 @@ export function applyCuaLinuxPermissions(providerDir, localeDir) {
     outputs.set(path, transform(input))
   }
 
+  // RC.3 omits TypeScript declarations from the production runtime while the
+  // full source copy used by Nix keeps them. Declarations are not loaded at
+  // runtime, so patch them only when the assembled package includes them.
+  const declaration = join(providerDir, 'lib', 'types', 'access-types.d.ts')
+
   edit('index.js', source => {
     const anchor = 'const systemPermissions = z.discriminatedUnion("platform", [z.object({\n\tplatform: z.literal("darwin"),'
     const linux = 'const systemPermissions = z.discriminatedUnion("platform", [z.object({\n\tplatform: z.literal("linux"),\n\taccessibility: z.boolean(),\n\tscreenRecording: z.boolean(),\n\thelper: z.object({ name: z.literal("AT-SPI") })\n}), z.object({\n\tplatform: z.literal("darwin"),'
@@ -236,11 +241,13 @@ export function applyCuaLinuxPermissions(providerDir, localeDir) {
   })
   edit('typert.remote-client.js', source => remote(source, false, 'typert.remote-client.js'))
   edit('client.js', source => panel(remote(source, true, 'client.js'), captureCopies))
-  edit('types/access-types.d.ts', source => {
-    const anchor = "export type CuaSystemPermissionState = {\n    platform: 'darwin';"
-    const linux = "export type CuaSystemPermissionState = {\n    platform: 'linux';\n    accessibility: boolean;\n    screenRecording: boolean;\n    helper: {\n        name: 'AT-SPI';\n    };\n} | {\n    platform: 'darwin';"
-    return replace(source, anchor, linux, 'types/access-types.d.ts')
-  })
+  if (existsSync(declaration)) {
+    edit('types/access-types.d.ts', source => {
+      const anchor = "export type CuaSystemPermissionState = {\n    platform: 'darwin';"
+      const linux = "export type CuaSystemPermissionState = {\n    platform: 'linux';\n    accessibility: boolean;\n    screenRecording: boolean;\n    helper: {\n        name: 'AT-SPI';\n    };\n} | {\n    platform: 'darwin';"
+      return replace(source, anchor, linux, 'types/access-types.d.ts')
+    })
+  }
 
   for (const [path, output] of outputs) {
     if (path.endsWith('.js')) {
@@ -273,7 +280,9 @@ export function assertCuaLinuxPermissions(providerDir, localeDir) {
   assert.ok(client.includes('permissionsIntro:`自动电脑操作需要以下系统权限才能运行：`') && !client.includes('permissionsIntro:`自动电脑操作需要以下两项系统权限才能运行：`'),
     'cua-linux: shared CUA client still describes two system permissions instead of Linux system permissions')
   assert.ok(client.includes('"const":`linux`') && client.includes('"const":`darwin`'), 'cua-linux: bundled CUA client is missing the Linux permission descriptor')
-  assert.ok(read('types/access-types.d.ts').includes("platform: 'linux'"), 'cua-linux: shared CUA permission types do not include Linux')
+  if (existsSync(join(providerDir, 'lib', 'types', 'access-types.d.ts'))) {
+    assert.ok(read('types/access-types.d.ts').includes("platform: 'linux'"), 'cua-linux: shared CUA permission types do not include Linux')
+  }
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
