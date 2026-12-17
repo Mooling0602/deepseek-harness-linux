@@ -31,7 +31,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 | 路径 | 用途 |
 | --- | --- |
 | `package/common/build-app.sh` | 获取、构建并组装 `package/out/linux-unpacked` |
-| `package/common/downstream-version.json` | 受跟踪的下游发布版本（首次 release commit 前为 `unreleased`），只由 release commit 修改 |
+| `package/common/downstream-version.json` | 受跟踪的下游发布版本（首次 release commit 前为 `unreleased`），由 release commit 更新 |
 | `package/common/arch.sh` | 从 payload 的 ELF 启动器读取架构 |
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
 | `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
@@ -45,7 +45,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 
 `.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。推送的 head commit 标题使用 `chore` 或 `docs` 类型（可带 scope 或 `!` 破坏性标记），或使用 `ci(no-build)`、`ci(no-build)!` 类型时，会跳过构建；普通 `ci` 和 `ci(build)` 仍会构建，手动触发则始终构建。被跳过的推送不会取消更早的构建：工作流不再设置跨 run 取消。产物作为构建 artifact 上传，发布交给 `.github/workflows/release.yml`。
 
-`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。只修改 `package/common/downstream-version.json` 的 `release: v<version>` 提交会触发它；工作流校验受跟踪版本、提交标题、改动文件与 CHANGELOG 小节，等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布，包元数据也继续使用官方版本而不是下游构建后缀。
+`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。标题符合 `release: v<version>` 的提交会触发它，提交中也可以包含其他改动；工作流校验受跟踪版本、提交标题与 CHANGELOG 小节，不检查提交改动了哪些文件。release commit 本身可以是 merge commit，但它的标题必须符合发布规范，并且被合并的分支不含其他 release commit；标题为其他信息的 merge commit 不能夹带 release commit。工作流等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会沿 main 的第一父提交历史定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布，包元数据也继续使用官方版本而不是下游构建后缀。
 
 ## 安装内容
 

@@ -17,7 +17,7 @@ Rules for AI coding agents working in this repository. They combine this reposit
 - Unless the user explicitly asks for a different split, inspect all tracked and untracked changes in the current working tree when drafting the commit message and include all of those changes in one commit. Do not split operations across multiple commits by default, and make the proposed message cover every included change so no part is accidentally omitted or left in a broken intermediate state.
 - Before every commit, show the user the complete commit message and wait for approval. Approval to make a change is not approval of a commit message.
 - Do not push unless the user asks or approves the push. Approval to commit is not approval to push. Prefer leaving the push to the user when they can do it easily; fix everything safely in local commits before anything is pushed.
-- A release commit is the one exception to the Conventional Commits type list. Its subject is exactly `release: v<version>`, and it changes only the tracked downstream release version described below.
+- A release commit is the one exception to the Conventional Commits type list. Its subject is exactly `release: v<version>`, and it records the tracked downstream release version described below. It may include other changes; the Release workflow checks the commit subject rather than the set of changed files.
 - Do not create, move, recreate or push release tags by hand. The Release workflow triggered by a release commit owns release tags.
 
 ## Downstream release versions
@@ -33,8 +33,8 @@ Rules for AI coding agents working in this repository. They combine this reposit
 ## Release commits and tags
 
 - Cut a release with a dedicated commit on `main` whose subject is exactly `release: v<version>`, where `<version>` is the downstream release version without the leading `v`; for example, a version `0.3.0-rc.2-1` uses the subject `release: v0.3.0-rc.2-1`.
-- The release commit changes only the tracked downstream release version. Prepare the CHANGELOG entry in an earlier commit. Do not include feature, fix, documentation or CHANGELOG changes in the release commit.
-- Keep release history linear: create the release commit on `main` and do not merge or rebase it after it has been pushed.
+- The release commit updates the tracked downstream release version and may include feature, fix, documentation, CHANGELOG and other changes. The Release workflow does not validate the set of files changed by the release commit.
+- Create the release commit directly on `main`. It may itself be a merge commit whose own subject is the release subject, provided the merged branch contains no other release commits. A merge commit with any other subject must not bring a release commit into `main`, and a release commit must not be merged or rebased after it has been pushed.
 - Pushing the release commit triggers the normal CI build for that exact commit. Those CI artifacts are the artifacts the release publishes.
 - The release tag name is the bare downstream release version without a leading `v`, for example `0.3.0-rc.2-1`. The tag is an annotated tag pointing at the release commit, and its annotation message is `commit <hash>`, where `<hash>` is the seven-character short hash of the release commit.
 - The Release workflow triggered by the release commit creates the tag automatically. Keep the tag creation and verification logic inline as shell commands in the workflow rather than adding a separate helper script for it. Validate the version format, that the checked-out `HEAD` is the release commit, and that any existing local or remote tag is an annotated tag for that same commit.
@@ -54,7 +54,7 @@ Rules for AI coding agents working in this repository. They combine this reposit
 ## CHANGELOG.md
 
 - Keep the changelog at the repository root in `CHANGELOG.md`. Version sections are ordered newest first. The release workflow reads only the section for the version being released and never edits older release notes.
-- Every release version has an H2 heading containing only the bare downstream release version, with no leading `v`, for example `## 0.3.0-rc.2-1`. A new release must have its CHANGELOG section ready before the release commit; fail the release if the section is missing.
+- Every release version has an H2 heading containing only the bare downstream release version, with no leading `v`, for example `## 0.3.0-rc.2-1`. A new release must have its CHANGELOG section ready at the release commit, either from an earlier commit or included in it; fail the release if the section is missing.
 - The file also carries shared H2 sections named `Header` and `Endfix`. Their headings are excluded from release notes. Shared `Header` content becomes the first part of the release note, the version section body becomes the middle, and shared `Endfix` content becomes the last part.
 - A version section may override the shared sections with H3 subsections named `Header` or `Endfix`. The override heading is excluded from the notes and replaces the corresponding shared content for that version only. Other H3 headings and their content remain in the version body.
 - Convert the `**full_changelog!**` placeholder in the composed notes into a real Full Changelog link. For a released version, compare the previous released version to the current version using `https://github.com/<owner>/<repository>/compare/<previous>...<current>`, with bare tag names. A first release with no earlier entry uses `https://github.com/<owner>/<repository>/compare/<current>`.

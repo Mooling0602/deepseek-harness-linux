@@ -23,7 +23,7 @@ const readTrackedVersion = (commit, path) => {
 
 const validateReleaseCommit = (commit, version) => {
   const parents = gitText(cwd, ['rev-list', '--parents', '-n', '1', commit]).trim().split(/\s+/)
-  if (parents.length !== 2) throw new Error(`release commit ${commit} must have exactly one parent`)
+  if (parents.length < 2) throw new Error(`release commit ${commit} must have at least one parent`)
 
   const subject = gitText(cwd, ['show', '-s', '--format=%s', commit]).replace(/\n$/, '')
   const expectedSubject = `release: v${version}`
@@ -31,11 +31,20 @@ const validateReleaseCommit = (commit, version) => {
     throw new Error(`release commit ${commit} has subject ${JSON.stringify(subject)}, expected ${JSON.stringify(expectedSubject)}`)
   }
 
-  const changed = gitText(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', commit])
-    .split('\n')
-    .filter(Boolean)
-  if (changed.length !== 1 || changed[0] !== versionFile) {
-    throw new Error(`release commit ${commit} must change only ${versionFile}; changed: ${changed.join(', ') || '(none)'}`)
+  // A release commit may itself be a merge commit, but only when its own
+  // subject is the release subject and its merged branches contain no other
+  // release commits. A non-release merge cannot qualify by wrapping one.
+  if (parents.length > 2) {
+    const merged = gitText(cwd, [
+      'log', '--format=%H%x00%s', ...parents.slice(2), `^${parents[1]}`,
+    ]).split('\n').filter(Boolean)
+    for (const line of merged) {
+      const separator = line.indexOf('\0')
+      const mergedSubject = line.slice(separator + 1)
+      if (mergedSubject.startsWith('release: v')) {
+        throw new Error(`release merge commit ${commit} contains another release commit ${line.slice(0, separator)}`)
+      }
+    }
   }
 
   const trackedVersion = readTrackedVersion(commit, versionFile)
@@ -73,7 +82,7 @@ if (eventName === 'push') {
   const headVersion = readTrackedVersion(gitText(cwd, ['rev-parse', 'HEAD']).trim(), versionFile)
   version = requestedVersion || headVersion
   const expectedSubject = `release: v${version}`
-  const matches = gitText(cwd, ['log', '--format=%H%x00%s', 'refs/remotes/origin/main'])
+  const matches = gitText(cwd, ['log', '--first-parent', '--format=%H%x00%s', 'refs/remotes/origin/main'])
     .split('\n')
     .filter(Boolean)
     .map(line => {
@@ -81,7 +90,7 @@ if (eventName === 'push') {
       return { sha: line.slice(0, separator), subject: line.slice(separator + 1) }
     })
     .filter(commit => commit.subject === expectedSubject)
-  if (matches.length === 0) throw new Error(`no commit on main has subject ${JSON.stringify(expectedSubject)}`)
+  if (matches.length === 0) throw new Error(`no commit on main's first-parent history has subject ${JSON.stringify(expectedSubject)}`)
   if (matches.length > 1) {
     throw new Error(`multiple commits on main have subject ${JSON.stringify(expectedSubject)}: ${matches.map(commit => commit.sha).join(', ')}`)
   }
