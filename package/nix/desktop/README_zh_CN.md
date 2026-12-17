@@ -8,7 +8,7 @@
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
 本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.3.0-rc.2（跟随 [`deepseek-harness-git`](../git)）。
+当前版本：0.3.0-rc.3（跟随 [`deepseek-harness-git`](../git)）。
 
 ## 这是什么
 
@@ -27,24 +27,15 @@
 
 内置的「自动电脑操作」插件在 Windows 后端之后包含 [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux)。仅桌面版包含此组件，不会修改两个 CLI 包、写入个人配置或替你启用插件。本包不会替你启用：请打开“插件”→“内置插件设置”，启用“自动电脑操作”（配置档开关为 `ui-cua.enabled`）。
 
-Linux 后端通过官方 `installCua` 注册，沿用逐应用授权和 `cua_run_code`
-（PTC 预设中为原始 `cua` 工具）。在 Wayland 或 X11 会话中，后端通过 AT-SPI
-发现运行中的应用，授权后可列出窗口、读取无障碍树、调用控件动作和编辑文本。
-默认固定的 0.3.0 还支持授权图标，以及仅在可以核对 PID 与唯一窗口标识的桌面上
-截取单窗口（首个可选适配器为 Umbriel）。没有 AT-SPI 树、或 frame 下没有可读
-子节点的应用，以窗口级视觉句柄出现：可截图和坐标点击，元素操作会被拒绝，
-且每次坐标操作前都需要新的截图。
-设置 `DSH_CUA_CAPTURE=portal` 可改用跨桌面的系统单窗口选择器，但它无法证明
-窗口所属进程，选错可能共享其他窗口，因此只读，且不会自动回退到此模式。
-`DSH_CUA_CAPTURE=off` 可关闭截图。真机指针与键盘输入默认关闭，需在偏好设置中
-开启「允许请求使用系统鼠标和键盘」。
+Linux 后端以自包含的 RC.3 provider 构建，通过官方 `installCua` 注册，沿用逐应用授权和 `cua_run_code`（PTC 预设中为原始 `cua` 工具）。每次 `getApp` 和 `launchApp` 都必须显式指定 `mode`（`current` 或 `virtual`）与 `interaction`（`at-spi` 或 `visual`）：程序中使用 `cua.getApp(selector, { mode, interaction })`，原始调用传入 `params.mode` 和 `params.interaction`。当前桌面的 `at-spi` 通过 AT-SPI 发现并操作可访问应用，可读取已授权窗口及其无障碍树、调用控件动作和编辑文本；截图使用只选取窗口的 XDG ScreenCast portal 选择器。当前桌面的 `visual` 是有明确边界的 best-effort 路径：它按标题或应用 ID 匹配新出现的窗口，另行请求用户选择一个 portal 显示器串流作为输出画面观察，不核验应用归属或精确焦点；从桌面条目解析的授权卡片图标仅用于展示，从不证明归属。该显示器选择默认仅在对应驱动连接内有效。启用 `saveScreenCaptureAuthorization`（默认关闭，界面显示为**保存屏幕捕获授权**）后，驱动会请求 Portal 持久保存选择，并只把 Portal 返回的不透明恢复令牌存入私有状态文件，供后续新建的驱动连接提交；Linux 权限页补丁会将该 provider 设置作为「偏好设置」中的开关展示，并写回 `cua-linux` 配置条目。关闭该选项后不再使用令牌，并在下次 helper 启动时删除本地副本，但不会撤销 Portal 自己的授权。在虚拟屏上，当两种交互都能唯一对应同一运行进程时，`app.setInteraction(...)` 或原始 `setInteraction` 可原地切换，不另起进程、不改变环境；重复当前值返回 `changed: false`，实际切换成功后此前的观察全部失效。当前桌面只支持通过两次独立的显式 `getApp` 选择分别使用两种交互，两个方向的原地切换均返回 `INTERACTION_UNAVAILABLE`（重复 `visual` 返回 `changed: false`，但不检查存活）。取得应用授权后，`getApp` 可在所选环境和交互方式下启动未运行的安装项：当前桌面在登录图形会话中启动获准的桌面条目并等待新鲜的 AT-SPI 或 best-effort 视觉目标，虚拟屏则在隔离会话中启动。正常 `getApp` 流程会自动完成获准的待启动应用；`app.launch` 或原始 `launchApp` 只接受属于该环境的现有待启动句柄，绝不为已运行应用另起实例。若任务需要 cua 无法提供的启动参数或环境变量，补充技能 `linux-app-launch` 允许经适当授权直接由 shell 启动，作为狭窄的 Linux 启动例外；它不返回句柄、不授予 CUA 访问，也绝不绕过应用、Portal 或系统输入决定，因此操作前必须重新发现应用并取得新句柄。挂载了 skill 注册表且启用 `offerSkill` 时，还会注册补充技能 `linux-at-spi-setup` 与 `linux-app-launch`：前者主动告知用户可在授权后执行 AT-SPI 设置，把文档中的检查、启用与恢复命令作为起点，并要求 Agent 在授权范围内自行诊断和解决具体会话环境故障（DSH 与插件本身不负责开启 AT-SPI）；后者说明授权绑定的启动流程与受限的直接 shell 启动例外。`offerSkill: false` 时所有 CUA 技能都不注册，启用步骤与启动规范仍内联保留在指引中。
 
-测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;`
-替换默认源码。
+依赖前台状态的操作需要受支持的桌面后端。完整 X11 会话通过 EWMH 窗口元数据和 `_NET_ACTIVE_WINDOW` 完成激活与核验；Wayland 需要合成器广告 wlroots foreign-toplevel 管理协议并提供匹配的 seat，驱动会确认所选无障碍窗口正是唯一的活动窗口。这条路径已在 headless Umbriel 上验证，尚未验证其他 wlroots 系列桌面、GNOME 和 KDE Wayland。没有受支持的后端时，严格的 AT-SPI 激活与输入会返回明确错误。驱动不调用外部 Umbriel 二进制。当前桌面的系统输入默认关闭，需在偏好设置中开启「允许请求使用系统鼠标和键盘」，并在每次支持的调用中传入 `useSystemInput: true`。AT-SPI 键盘输入会在受支持的后端核验前台目标；当前桌面视觉模式的输入是全局 best-effort：键盘输入发给当前焦点，指针动作需要最新的选中输出截图和可读取的 X11 或 wlroots 输出布局，且不保证局限于所指应用。RC.3 工具定义中的 `typeText` 没有系统输入选项，因此当前桌面的系统文本输入使用 AT-SPI `setValue`；虚拟屏上的 `typeText` 接受 Unicode。当前桌面的系统键盘路径上，`pressKey` 与 `sendKeyEvent` 支持可打印的美式布局 ASCII，以及具名的导航键、修饰键和功能键。
 
-打包时，Linux 后端提供的 `compat/apply.mjs` 会修补桌面版专属的 `@deepseek-ai/dsh-cua` 副本，供 Linux 后端与 `ui-cua` 共用。打包还会让内置 `ui-cua` 的平台检查接受 Linux，并把 `cua-linux` 行加入 `cua-runtime` 分组，紧邻 `cua-windows`。权限页显示 AT-SPI 和单窗口截图是否可用，不代表已经获得持久录屏权限。
+虚拟屏不依赖桌面后端：它在私有 Sway 中运行，拥有独立的指针、键盘和窗口几何，`typeText(text)` 接受任意 Unicode，并显示预览浮窗。它不需要系统输入权限即可截图和点击。插件配置通过 `indicator`、`preview` 和 `virtualScreen` 控制指示器、预览以及虚拟屏的尺寸和几何；`screenshotTimeoutMs` 默认 30 秒，其中包含用户在 portal 中选择窗口的时间。驱动不再读取 `DSH_CUA_CAPTURE`，虚拟屏外观会自动跟随宿主。
 
-真机上每次整段输入都要调用 `typeText(text, { useSystemInput: true })`，只支持可打印的 ASCII 字符，仍需经过系统输入审批。虚拟屏使用 `typeText(text)`，无需传入该选项。
+测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;` 替换默认源码。
+
+打包使用 `package/nix/cua-linux/` 下的表达式，从后端 `src/cua-linux/` 的包布局构建 provider 与 Rust 包装，不再评估后端仓库中仍描述 RC.2 的旧 Nix 文件。编译器生成全部六个 provider 模块，其中 `skill.js` 提供补充的 `linux-at-spi-setup` 和 `linux-app-launch` skill；`@deepseek-ai/schemastery` 通过显式链接解析。由于上游 RC.3 共享 `@deepseek-ai/dsh-cua` provider 只校验 macOS 与 Windows 的权限观测结果，Nix 包会把它的运行时可写文件复制到 `cuaShared`，保留指向原树的 pnpm 链接与源码链接，并带上 Linux provider 的 locale 目录运行 `src/cua-linux-permissions-patch.mjs`。该补丁扩展系统权限结果的联合类型、生成的 Zod 与 JSON 编解码器、类型声明及 Linux 状态卡片，并把 provider 的 `saveScreenCaptureAuthorization` opt-in 设置作为「偏好设置」开关挂载到 `cua-linux` 配置条目；应用授权、操作参数的 schema 与原生协议保持不变。开关的标题和说明来自 provider 导出的 `locale/en.json` 与 `locale/zh.json`，其他客户端语言回退到英文。由于 RC.3 的设置表单只公开标记为 volatile 的字段，`src/cua-linux-settings-patch.mjs` 还会将该 provider 字段标记为 volatile，在生成原生启动配置时读取其当前值，并适配上游安装检查的断言。后端和内置插件都解析到同一个 `cuaShared` 副本。打包还会让内置 `ui-cua` 的平台检查接受 Linux，并在 `cua-runtime` 分组中、`cua-windows` 之后加入配置为 `agentPreset: ptc` 的 `cua-linux` 行；30 秒截图超时与可选的 `saveScreenCaptureAuthorization: false` 默认值来自 provider。如果固定版本或任一上游锚点变化，补丁会让构建失败。权限页显示 AT-SPI 和 portal 截图是否可用，不代表已经获得持久录屏权限。
 
 ## 桌面集成（Linux）
 

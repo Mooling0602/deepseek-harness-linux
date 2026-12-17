@@ -1,7 +1,7 @@
 {
-  "version": "0.3.0-rc.2",
-  "rev": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-  "srcHash": "sha256-0c8NkpQYQ64CLh2zvP/I0w2QIeQYqSPijsOxE52qMNI=",
+  "version": "0.3.0-rc.3",
+  "rev": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+  "srcHash": "sha256-m7FOBbAPgNjpGAnvKnW/aoqTJrDotoBnEResLqOdzLY=",
   "pnpmVersion": "11.28.5",
   "pnpmHash": "sha256-HvTkR6aHE2VgZPPxdMD0RxmWCgQ6P+IpkWnQjPHb+O4="
 }

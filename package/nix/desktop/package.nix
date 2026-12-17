@@ -18,8 +18,10 @@
 # desktop-menu-locale.mjs). desktop-cua-linux.mjs wires the Linux backend into
 # the packaged built-in Computer use plugin, and desktop-runtime-anchor.mjs
 # turns the copied CLI manifest into the packed installation's, so the
-# on-demand official bundles resolve. The Linux backend supplies the shared
-# CUA compatibility patches.
+# on-demand official bundles resolve. The Linux backend builds against a
+# writable copy of the RC.3 shared CUA provider with the narrow Linux system
+# permission and capture-preference compatibility patch, and is admitted to
+# the runtime group here.
 {
   lib
 , callPackage
@@ -29,7 +31,6 @@
 , nodejs_24
 , patchelf
 , python312
-, runCommand
 , stdenvNoCC
 , vips
 , cuaLinuxSource ? null # Optional local checkout for testing an unpublished backend.
@@ -52,26 +53,54 @@ let
   # not at the store root (see its installPhase).
   outPath = "${dsh}/lib/deepseek-harness-git";
 
-  # Import the backend's own package expression without import-from-derivation.
-  # The provider must come from the same DSH tree as the Desktop Host.
+  # Keep the backend pin independent of the DSH source pin so the two projects
+  # can be reviewed and updated separately. The packaging expressions under
+  # ../cua-linux assemble the provider and Rust wrapper from this source; the
+  # driver repository's own Nix files target its standalone layout and are not
+  # evaluated here.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else builtins.fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/7651eb7c0f47c1ec96e1076617737a1452d330a9";
-    sha256 = "sha256-FYCop94pt7Xaxk/vQv7m0UD6CiadDR23sG7vcID9I78=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/415f01e368dcf73402a97e375d9ca920be911e64";
+    sha256 = "sha256-hgE4TauxAFDqSPVEnKIucvne9Z8VYnOKD/dkDZT542A=";
   };
-  # Share one patched instance between the Linux provider and the official
-  # ui-cua plugin. Keep relative pnpm links in their original store tree.
-  cuaShared = runCommand "desktop-cua-${version}" { } ''
-    src=${outPath}/packages/computer-use/cua
-    mkdir -p "$out"
-    cp -r "$src"/{lib,locale,assets,icon.svg,package.json} "$out/"
-    chmod -R u+w "$out/lib"
-    ln -s "$src/node_modules" "$out/node_modules"
-    ln -s "$src/src" "$out/src"
-    # Keep sibling imports available when cuaLinuxSource is a local path.
-    ${nodejs_24}/bin/node ${cuaLinuxSrc + "/compat"}/apply.mjs "$out"
-  '';
-  cuaLinux = callPackage (cuaLinuxSrc + "/default.nix") {
+  cuaPermissionPatch = ../../../src/cua-linux-permissions-patch.mjs;
+  # The upstream provider is read-only. Copy only its runtime files into a
+  # writable store path, keep its pnpm links and sources anchored in the
+  # original tree, and extend the Linux system permission result, status card
+  # and capture authorization preference. Both the backend and the built-in
+  # ui-cua plugin resolve this copy.
+  cuaShared = stdenvNoCC.mkDerivation {
+    pname = "dsh-cua-linux-shared";
+    inherit version;
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    dontFixup = true;
+    installPhase = ''
+      runHook preInstall
+      src=${outPath}/packages/computer-use/cua
+      mkdir -p "$out"
+      cp -r "$src"/{lib,locale,assets,icon.svg,package.json} "$out/"
+      chmod -R u+w "$out/lib"
+      ln -s "$src/node_modules" "$out/node_modules"
+      ln -s "$src/src" "$out/src"
+      ${nodejs_24}/bin/node ${cuaPermissionPatch} "$out" ${cuaLinuxSrc}/src/cua-linux/locale
+      runHook postInstall
+    '';
+  };
+  cuaLinux = callPackage ../cua-linux/package.nix {
+    inherit cuaLinuxSrc;
     provider = cuaShared;
+  };
+  # The entry script imports the shared composition patch by a relative path.
+  # Keep both files together at the store root instead of passing only the
+  # entry file, which would make Node resolve its sibling under /nix/store.
+  cuaPatchScripts = lib.fileset.toSource {
+    root = ../../../src;
+    fileset = lib.fileset.unions [
+      ../../../src/desktop-cua-linux.mjs
+      ../../../src/cua-linux-patch.mjs
+      ../../../src/cua-linux-permissions-patch.mjs
+    ];
   };
 
   # release.nodeVersion and release.hostProtocolVersion are deliberately not
@@ -203,7 +232,7 @@ let
       runHook preInstall
       mkdir -p "$out/node_modules/@deepseek-ai"
       # Give only Desktop its own installation anchor and CUA composition.
-      ${nodejs_24}/bin/node --expose-internals ${../../../src/desktop-cua-linux.mjs} \
+      ${nodejs_24}/bin/node --expose-internals ${cuaPatchScripts}/desktop-cua-linux.mjs \
         ${outPath}/apps/cli ${cuaLinux} "$out/node_modules/@deepseek-ai/dsh"
       ln -s ${outPath}/apps/web          "$out/node_modules/@deepseek-ai/dsh-web-frontend"
       ln -s ${outPath}/apps/desktop-host "$out/node_modules/@deepseek-ai/dsh-desktop-host"

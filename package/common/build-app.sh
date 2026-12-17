@@ -19,7 +19,7 @@
 #   2. The Linux patches themselves: desktop-shell-patch.mjs,
 #      desktop-window-glass.mjs and desktop-menu-locale.mjs (see their headers
 #      for what each one restores), plus the Computer Use bundle wired by
-#      desktop-cua-linux.mjs.
+#      cua-linux.mjs.
 #
 #   3. The pinned upstream packaging scripts are widened from linux-x64 to
 #      linux-arm64 as well by linux-target-patch.mjs. On arm64 that patch also
@@ -27,8 +27,10 @@
 #      native sharp fork upstream uses has no arm64 build.
 #
 # Requirements: a Linux host of the target architecture (x86_64 for x64,
-# aarch64 for arm64), the pinned Node version (with corepack), curl, tar and
-# network access.
+# aarch64 for arm64), the pinned Node version (with corepack), a Rust toolchain
+# (cargo and rustc) with a C linker for the CUA driver, curl, tar and network
+# access. Set DSH_CUA_SOURCE to a local CUA checkout to build that checkout
+# instead of the pinned backend archive.
 # DSH_PACKAGE_ARCH defaults to the host architecture. The upstream pipeline
 # downloads Electron and the pinned Python/Node runtimes from their release
 # feeds.
@@ -72,6 +74,10 @@ esac
 host_arch=$(node -p 'process.arch')
 if [ "$host_arch" != "$arch" ]; then
   echo "build-app: the $arch payload must be built on a Linux $arch host (this one is $host_arch)" >&2
+  exit 1
+fi
+if [ "${DSH_PACKAGE_CUA:-1}" = "1" ] && ! command -v cargo > /dev/null 2>&1; then
+  echo "build-app: cargo is required to build the Rust Computer Use driver" >&2
   exit 1
 fi
 
@@ -187,23 +193,37 @@ node "$root/src/desktop-menu-locale.mjs" "$app/lib/main.js"
 
 if [ "${DSH_PACKAGE_CUA:-1}" = "1" ]; then
   echo "build-app: wiring the Linux Computer Use backend"
-  cua_dir=$work/dsh-cua-linux-$cua_rev
-  cua_archive=$work/dsh-cua-linux-$cua_rev.tar.gz
-  if [ ! -d "$cua_dir" ]; then
-    if [ ! -f "$cua_archive" ]; then
-      curl -fsSL --retry 3 -o "$cua_archive.part" \
-        "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/$cua_rev"
-      mv "$cua_archive.part" "$cua_archive"
-    fi
-    actual=$(sha256sum "$cua_archive" | cut -d' ' -f1)
-    if [ "$actual" != "$cua_sha" ]; then
-      echo "build-app: CUA backend archive checksum mismatch: $actual != $cua_sha" >&2
+  if [ -n "${DSH_CUA_SOURCE:-}" ]; then
+    cua_dir=$(cd "$DSH_CUA_SOURCE" && pwd)
+    if [ ! -f "$cua_dir/src/cua-linux/Cargo.toml" ]; then
+      echo "build-app: DSH_CUA_SOURCE does not point to the Rust CUA backend: $cua_dir" >&2
       exit 1
     fi
-    tar -xzf "$cua_archive" -C "$work"
+    echo "build-app: using local CUA backend $cua_dir"
+  else
+    cua_dir=$work/dsh-cua-linux-$cua_rev
+    cua_archive=$work/dsh-cua-linux-$cua_rev.tar.gz
+    if [ ! -d "$cua_dir" ]; then
+      if [ ! -f "$cua_archive" ]; then
+        curl -fsSL --retry 3 -o "$cua_archive.part" \
+          "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/$cua_rev"
+        mv "$cua_archive.part" "$cua_archive"
+      fi
+      actual=$(sha256sum "$cua_archive" | cut -d' ' -f1)
+      if [ "$actual" != "$cua_sha" ]; then
+        echo "build-app: CUA backend archive checksum mismatch: $actual != $cua_sha" >&2
+        exit 1
+      fi
+      tar -xzf "$cua_archive" -C "$work"
+    fi
+  fi
+  tsc=$src/node_modules/typescript/bin/tsc
+  if [ ! -f "$tsc" ]; then
+    echo "build-app: the workspace TypeScript compiler is missing at $tsc" >&2
+    exit 1
   fi
   node --expose-internals "$here/cua-linux.mjs" "$out/linux-unpacked" \
-    "$cua_dir" "$src/packages/computer-use/cua" "$work/cua-work"
+    "$cua_dir" "$src/packages/computer-use/cua" "$work/cua-work" "$tsc"
 else
   echo "build-app: skipping the Linux Computer Use backend (DSH_PACKAGE_CUA=0)"
 fi

@@ -44,8 +44,8 @@ Priority: optional
 Architecture: $deb_arch
 Installed-Size: $installed_kb
 Depends: libgtk-3-0 | libgtk-3-0t64, libnotify4, libnss3, libxss1, libxtst6, libgbm1, libdrm2, libcups2, libxkbcommon0, libxcomposite1, libxdamage1, libxrandr2, libxfixes3, libatk1.0-0 | libatk1.0-0t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libpango-1.0-0, libcairo2, libatspi2.0-0, libsecret-1-0, xdg-utils,
- python3, python3-dbus, python3-gi, python3-pil, at-spi2-core, grim, sway, dbus, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, librsvg2-bin, xdg-desktop-portal
-Recommends: python3-pywayland, libayatana-appindicator3-1 | libappindicator3-1
+ python3, at-spi2-core, grim, sway, dbus, libxkbcommon-tools, fontconfig, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pipewire, librsvg2-bin, xdg-desktop-portal
+Recommends: libayatana-appindicator3-1 | libappindicator3-1
 Maintainer: Mooling0602 <mooling0602@users.noreply.github.com>
 Homepage: https://github.com/deepseek-ai/deepseek-harness
 Description: Open-source agent harness and CLI developed by DeepSeek AI

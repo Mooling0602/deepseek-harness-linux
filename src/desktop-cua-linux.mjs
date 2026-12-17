@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import {
   applyCuaLinuxComposition, assertLinuxCuaRows, pluginName, sharedName, webAppName,
 } from './cua-linux-patch.mjs'
+import { assertCuaLinuxPermissions } from './cua-linux-permissions-patch.mjs'
 
 const [cli, backend, target] = process.argv.slice(2)
 if (cli === undefined || backend === undefined || target === undefined) {
@@ -47,11 +48,14 @@ for (const name of readdirSync(original)) {
 }
 
 // Keep pnpm's dependency links available inside the writable package copy,
-// replacing only the shared CUA provider and adding the Linux backend.
+// replacing only the shared CUA provider with the Nix-built Linux-compatible
+// copy and adding the Linux backend.
 linkExcept(originalModules, webAppModules, ['@mooling0602', '@deepseek-ai'])
 linkExcept(join(originalModules, '@deepseek-ai'), join(webAppModules, '@deepseek-ai'), ['dsh-cua'])
+const originalShared = realpathSync(join(originalModules, sharedName))
 const shared = realpathSync(join(backend, 'node_modules', sharedName))
-assert.notEqual(shared, realpathSync(join(originalModules, sharedName)))
+assert.notEqual(shared, originalShared, 'desktop: Linux backend still links the unpatched shared CUA provider')
+assertCuaLinuxPermissions(shared, join(backend, 'locale'))
 symlinkSync(shared, join(webAppModules, sharedName))
 const backendLink = join(webAppModules, pluginName)
 mkdirSync(dirname(backendLink), { recursive: true })

@@ -31,7 +31,7 @@ case "$arch" in
   arm64) pkg_arch=aarch64 ;;
 esac
 
-# Arch package versions cannot contain '-'; 0.3.0-rc.2 becomes 0.3.0rc2, which
+# Arch package versions cannot contain '-'; 0.3.0-rc.3 becomes 0.3.0rc3, which
 # sorts below the final 0.3.0.
 pkgver=${version%%-*}
 if [ "$pkgver" != "$version" ]; then
@@ -78,10 +78,7 @@ depend = pango
 depend = cairo
 depend = xdg-utils
 depend = python
-depend = python-dbus
-depend = python-gobject
-depend = python-pillow
-depend = python-pywayland
+depend = fontconfig
 depend = at-spi2-core
 depend = grim
 depend = sway
