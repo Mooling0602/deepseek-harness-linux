@@ -58,7 +58,7 @@ let
   # ../cua-linux assemble the provider and Rust wrapper from this source; the
   # driver repository's own Nix files target its standalone layout and are not
   # evaluated here.
-  cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else builtins.fetchTarball {
+  cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
     url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/415f01e368dcf73402a97e375d9ca920be911e64";
     sha256 = "sha256-hgE4TauxAFDqSPVEnKIucvne9Z8VYnOKD/dkDZT542A=";
   };
@@ -280,8 +280,7 @@ let
       owner = "libvips";
       repo = "libvips";
       tag = "v8.18.7";
-      hash = "sha256-6fTHAWHcOt0qhZO6xN2CEKO/5W3MEekc6rlbWUyZbeM=";
-      postFetch = ''rm -r $out/test/test-suite/images/'';
+      hash = "sha256-veceg2RJ0IXZ7zt/Bn9eJgTrpSghwz7+ogrmBT91Odk=";
     };
     mesonFlags = builtins.filter (flag: flag != "-Ddeprecated=true") old.mesonFlags;
   });
