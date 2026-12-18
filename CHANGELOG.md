@@ -15,6 +15,18 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
+## 0.3.0-rc.4-1
+
+### Features
+
+- Updated the pinned DeepSeek Harness client to official `0.3.0-rc.4`, including its Bash tool description fixes, and refreshed the Nix pins, npm lockfile and package metadata for x86_64 and aarch64.
+- Updated the pinned Linux Computer Use backend for RC.4 while retaining the Linux permission and screen-capture authorization patches.
+
+**中文：**
+
+- 将固定的 DeepSeek Harness 客户端更新到官方 `0.3.0-rc.4`，包含上游 Bash 工具说明修复，并同步刷新 x86_64、aarch64 的 Nix 固定值、npm 锁文件与软件包元数据。
+- 将固定的 Linux 电脑操作后端更新为兼容 RC.4 的版本，同时保留 Linux 权限与屏幕捕获授权补丁。
+
 ## 0.3.0-rc.3-1
 
 ### Features

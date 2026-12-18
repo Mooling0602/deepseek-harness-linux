@@ -26,7 +26,7 @@ stdenvNoCC.mkDerivation rec {
   '';
 
   meta = {
-    description = "TypeScript compiler pinned to the version used by DSH 0.3.0-rc.3";
+    description = "TypeScript compiler pinned to the version used by DSH 0.3.0-rc.4";
     license = lib.licenses.asl20;
     mainProgram = "tsc";
   };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Wire the Linux Computer Use backend into the assembled Desktop runtime.
 //
-// DSH 0.3.0-rc.3 keeps computer use in the built-in ui-cua plugin plus the
+// DSH 0.3.0-rc.4 keeps computer use in the built-in ui-cua plugin plus the
 // cua-runtime group inside the dsh-web-app bundle. This script turns the
 // installed copy into a Linux-enabled one, in place:
 //
@@ -12,7 +12,7 @@
 //   2. The Rust driver is built with Cargo from the pinned backend's
 //      src/cua-linux/Cargo.toml and the TypeScript provider is compiled with
 //      the workspace compiler. Its saveScreenCaptureAuthorization field is
-//      marked volatile so rc.3 exposes it to settings and the permission UI,
+//      marked volatile so rc.4 exposes it to settings and the permission UI,
 //      and the hello frame unwraps that reference. All six provider modules,
 //      metadata and native drivers are laid out beside the dsh runtime with
 //      the public launchers bin/dsh-cua-atspi and bin/dsh-cua-ui.
@@ -69,7 +69,7 @@ const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, 
 const webAppManifest = json(join(webApp, 'package.json'))
 assert.equal(webAppManifest.name, webAppName, 'cua-linux: installed dsh-web-app bundle is missing')
 assert.ok(existsSync(join(pluginSource, 'Cargo.toml')), 'cua-linux: backend pin does not contain the Rust driver')
-assert.ok(existsSync(join(pluginSource, 'package.json')), 'cua-linux: backend pin does not contain the RC.3 provider')
+assert.ok(existsSync(join(pluginSource, 'package.json')), 'cua-linux: backend pin does not contain the RC.4 provider')
 const pluginSourceManifest = json(join(pluginSource, 'package.json'))
 const providerManifest = json(join(provider, 'package.json'))
 assert.equal(providerManifest.name, sharedName, 'cua-linux: installed shared provider has an unexpected name')

@@ -33,7 +33,7 @@ esac
 stage=$work/rpm/stage
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"
 
-# RPM versions cannot contain '-': 0.3.0-rc.3 becomes Version 0.3.0 with the
+# RPM versions cannot contain '-': 0.3.0-rc.4 becomes Version 0.3.0 with the
 # pre-release suffix in Release, which sorts below the final 0.3.0 package.
 rpm_version=${version%%-*}
 if [ "$rpm_version" = "$version" ]; then

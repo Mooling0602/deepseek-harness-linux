@@ -1,4 +1,4 @@
-// DSH 0.3.0-rc.3 exposes only volatile Config fields through settings.describe()
+// DSH 0.3.0-rc.4 exposes only volatile Config fields through settings.describe()
 // and accepts writes only to those fields. The pinned Linux provider declares
 // saveScreenCaptureAuthorization as a plain boolean, so its settings namespace
 // is never described and the shared permission page cannot render or save the

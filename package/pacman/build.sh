@@ -31,7 +31,7 @@ case "$arch" in
   arm64) pkg_arch=aarch64 ;;
 esac
 
-# Arch package versions cannot contain '-'; 0.3.0-rc.3 becomes 0.3.0rc3, which
+# Arch package versions cannot contain '-'; 0.3.0-rc.4 becomes 0.3.0rc4, which
 # sorts below the final 0.3.0.
 pkgver=${version%%-*}
 if [ "$pkgver" != "$version" ]; then

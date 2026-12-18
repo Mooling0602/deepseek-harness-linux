@@ -1,4 +1,4 @@
-// Shared between the distro and Nix Desktop packagers: teach the rc.3
+// Shared between the distro and Nix Desktop packagers: teach the rc.4
 // @deepseek-ai/dsh-web-app bundle to host the Linux Computer Use provider.
 //
 // The upstream cua.patch.yml has no Linux platform entry and its CUA rows live
@@ -83,7 +83,7 @@ function disabledOnThisPlatform(entry) {
   return Boolean(value)
 }
 
-/** Prove the composed rows use the rc.3 runtime group and admit Linux. */
+/** Prove the composed rows use the rc.4 runtime group and admit Linux. */
 export function assertLinuxCuaRows(rows, plugin) {
   assert.ok(Array.isArray(rows), 'cua-linux: composed entries are not an array')
   const uiRows = rows.filter(row => row.id === 'ui-cua')

@@ -1,5 +1,5 @@
 // Linux's native driver reports AT-SPI and portal availability, not macOS TCC
-// grants. Teach the installed rc.3 shared CUA provider to validate that result,
+// grants. Teach the installed rc.4 shared CUA provider to validate that result,
 // render its Linux status card and expose the Linux provider's own opt-in
 // saveScreenCaptureAuthorization preference using the provider's exported locale
 // copy. Only the system permission observation and preference UI are extended:
@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const providerName = '@deepseek-ai/dsh-cua'
-const providerVersion = '0.3.0-rc.3'
+const providerVersion = '0.3.0-rc.4'
 
 function replace(source, anchor, value, file, expected = 1) {
   const parts = source.split(anchor)
@@ -71,7 +71,7 @@ function remote(source, bundled, file) {
     `${jsonPrefix}${linuxDescriptor},${darwinJSON}`, file, 2)
 }
 
-// Reuse the rc.2 Linux status copy; rc.3 keeps the same panel semantics but
+// Reuse the rc.2 Linux status copy; rc.4 keeps the same panel semantics but
 // renders through its newer minified component layout.
 const translations = {
   en: ['AT-SPI is available', 'AT-SPI is unavailable', 'Enable accessibility in your Linux desktop session, then retry.', 'Only accessible controls in approved apps are supported. Window capture is unavailable.'],
@@ -206,7 +206,7 @@ function panel(source, captureCopies) {
 }
 
 /**
- * Patch a fresh, writable rc.3 shared CUA provider in place.
+ * Patch a fresh, writable rc.4 shared CUA provider in place.
  * @param {string} providerDir absolute path to the copied @deepseek-ai/dsh-cua package
  * @param {string} localeDir absolute path to the Linux provider's exported locale resources
  */
@@ -223,7 +223,7 @@ export function applyCuaLinuxPermissions(providerDir, localeDir) {
     outputs.set(path, transform(input))
   }
 
-  // RC.3 omits TypeScript declarations from the production runtime while the
+  // The production runtime omits TypeScript declarations while the
   // full source copy used by Nix keeps them. Declarations are not loaded at
   // runtime, so patch them only when the assembled package includes them.
   const declaration = join(providerDir, 'lib', 'types', 'access-types.d.ts')

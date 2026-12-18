@@ -19,7 +19,7 @@
 # the packaged built-in Computer use plugin, and desktop-runtime-anchor.mjs
 # turns the copied CLI manifest into the packed installation's, so the
 # on-demand official bundles resolve. The Linux backend builds against a
-# writable copy of the RC.3 shared CUA provider with the narrow Linux system
+# writable copy of the RC.4 shared CUA provider with the narrow Linux system
 # permission and capture-preference compatibility patch, and is admitted to
 # the runtime group here.
 {
@@ -59,8 +59,8 @@ let
   # driver repository's own Nix files target its standalone layout and are not
   # evaluated here.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/415f01e368dcf73402a97e375d9ca920be911e64";
-    sha256 = "sha256-hgE4TauxAFDqSPVEnKIucvne9Z8VYnOKD/dkDZT542A=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/2279f0e0251789b17d2e7ac34096c60801814c42";
+    sha256 = "sha256-ia94FtOnxq9mpyiL1vyABMSidPCKy8UdTK1TTmQMHLw=";
   };
   cuaPermissionPatch = ../../../src/cua-linux-permissions-patch.mjs;
   # The upstream provider is read-only. Copy only its runtime files into a
