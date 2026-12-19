@@ -14,7 +14,12 @@ const assetsDirectory = resolve(requiredOption(options, 'assets-dir'))
 const token = githubToken()
 const repository = githubRepository()
 const title = `v${version}`
-const FINAL_SUFFIX = /(?:\.deb|\.rpm|\.pkg\.tar\.zst|\.tar\.zst|\.AppImage)$/
+const expectedAssets = new Set()
+for (const arch of ['x86_64', 'aarch64']) {
+  for (const extension of ['deb', 'rpm', 'pkg.tar.zst', 'AppImage', 'tar.zst']) {
+    expectedAssets.add(`deepseek-harness-${version}-linux-${arch}.${extension}`)
+  }
+}
 
 const notes = await readFile(notesFile, 'utf8')
 if (notes.trim() === '') throw new Error('release notes are empty')
@@ -23,8 +28,8 @@ const localAssets = []
 for (const entry of readdirSync(assetsDirectory, { withFileTypes: true })) {
   if (!entry.isFile()) throw new Error(`release asset directory contains a non-file: ${entry.name}`)
   const name = entry.name
-  if (basename(name) !== name || !FINAL_SUFFIX.test(name)) {
-    throw new Error(`unexpected release asset filename: ${name}`)
+  if (basename(name) !== name || !expectedAssets.has(name)) {
+    throw new Error(`unexpected release asset filename for ${version}: ${name}`)
   }
   const path = join(assetsDirectory, name)
   const size = statSync(path).size

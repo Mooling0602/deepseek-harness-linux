@@ -18,11 +18,8 @@ app=${1:-$root/package/out/linux-unpacked}
 out=${2:-$root/package/out}
 work=${DSH_PACKAGE_WORK:-$root/package/.work}
 
-version=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$root/package/common/version.json")
-if [ -z "$version" ]; then
-  echo "appimage: cannot read version from package/common/version.json" >&2
-  exit 1
-fi
+source "$root/package/common/release.sh"
+resolve_release_versions "$root"
 
 source "$root/package/common/arch.sh"
 arch=$(payload_arch "$app")
@@ -95,7 +92,7 @@ ENTRY
 export APPIMAGE_EXTRACT_AND_RUN=${APPIMAGE_EXTRACT_AND_RUN:-1}
 export ARCH=$appimage_arch
 
-outfile=$out/DeepSeek-Harness-$version-$appimage_arch.AppImage
+outfile=$out/$(release_artifact_name "$appimage_arch" AppImage)
 rm -f "$outfile"
 "$tool" --no-appstream "$appdir" "$outfile"
 echo "appimage: $outfile"

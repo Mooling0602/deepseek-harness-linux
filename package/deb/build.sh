@@ -13,11 +13,9 @@ app=${1:-$root/package/out/linux-unpacked}
 out=${2:-$root/package/out}
 work=${DSH_PACKAGE_WORK:-$root/package/.work}
 
-version=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$root/package/common/version.json")
-if [ -z "$version" ]; then
-  echo "deb: cannot read version from package/common/version.json" >&2
-  exit 1
-fi
+source "$root/package/common/release.sh"
+resolve_release_versions "$root"
+version=$RELEASE_OFFICIAL_VERSION
 if ! command -v dpkg-deb > /dev/null; then
   echo "deb: dpkg-deb is missing; run this on Debian/Ubuntu (apt install dpkg-dev)" >&2
   exit 1
@@ -26,9 +24,16 @@ fi
 source "$root/package/common/arch.sh"
 arch=$(payload_arch "$app")
 case "$arch" in
-  x64) deb_arch=amd64 ;;
-  arm64) deb_arch=arm64 ;;
+  x64) deb_arch=amd64; arch_label=x86_64 ;;
+  arm64) deb_arch=arm64; arch_label=aarch64 ;;
 esac
+
+# Debian's native revision component carries the downstream build number. The
+# upstream version stays literal and the payload keeps its official version.
+deb_version=$version
+if [ -n "$RELEASE_BUILD_NUMBER" ]; then
+  deb_version=$deb_version-$RELEASE_BUILD_NUMBER
+fi
 
 stage=$work/deb/deepseek-harness_${version}_${deb_arch}
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"
@@ -38,7 +43,7 @@ installed_kb=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: deepseek-harness
-Version: $version
+Version: $deb_version
 Section: devel
 Priority: optional
 Architecture: $deb_arch
@@ -54,6 +59,6 @@ Description: Open-source agent harness and CLI developed by DeepSeek AI
  Linux Computer Use backend.
 CONTROL
 
-deb=$out/deepseek-harness_${version}_${deb_arch}.deb
+deb=$out/$(release_artifact_name "$arch_label" deb)
 dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb"
 echo "deb: $deb"

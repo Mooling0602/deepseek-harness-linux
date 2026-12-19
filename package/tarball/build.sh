@@ -17,11 +17,9 @@ app=${1:-$root/package/out/linux-unpacked}
 out=${2:-$root/package/out}
 work=${DSH_PACKAGE_WORK:-$root/package/.work}
 
-version=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$root/package/common/version.json")
-if [ -z "$version" ]; then
-  echo "tarball: cannot read version from package/common/version.json" >&2
-  exit 1
-fi
+source "$root/package/common/release.sh"
+resolve_release_versions "$root"
+version=$RELEASE_OFFICIAL_VERSION
 if [ ! -x "$app/deepseek-harness" ]; then
   echo "tarball: $app is not a Desktop application tree; build it with package/common/build-app.sh" >&2
   exit 1
@@ -34,7 +32,8 @@ case "$arch" in
   arm64) arch_label=aarch64 ;;
 esac
 
-name=deepseek-harness-$version-linux-$arch
+archive=$(release_artifact_name "$arch_label" tar.zst)
+name=${archive%.tar.zst}
 tree=$work/tarball/$name
 rm -rf "$tree"
 mkdir -p "$tree" "$out"
@@ -152,7 +151,7 @@ Python runtimes the dsh Host uses are all bundled, so the only host
 requirements are the usual Electron X11/Wayland libraries.
 README
 
-archive=$out/$name.tar.zst
+archive=$out/$archive
 rm -f "$archive"
 tar --zstd -cf "$archive" -C "$work/tarball" "$name"
 echo "tarball: $archive"

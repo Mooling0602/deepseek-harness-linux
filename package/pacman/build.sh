@@ -18,11 +18,9 @@ app=${1:-$root/package/out/linux-unpacked}
 out=${2:-$root/package/out}
 work=${DSH_PACKAGE_WORK:-$root/package/.work}
 
-version=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$root/package/common/version.json")
-if [ -z "$version" ]; then
-  echo "pacman: cannot read version from package/common/version.json" >&2
-  exit 1
-fi
+source "$root/package/common/release.sh"
+resolve_release_versions "$root"
+version=$RELEASE_OFFICIAL_VERSION
 
 source "$root/package/common/arch.sh"
 arch=$(payload_arch "$app")
@@ -38,7 +36,9 @@ if [ "$pkgver" != "$version" ]; then
   pre=${version#*-}
   pkgver=$pkgver${pre//./}
 fi
-pkgrel=1
+# Arch's native pkgrel carries the downstream build number. Keep 1 for
+# unreleased development builds, which have no downstream build number yet.
+pkgrel=${RELEASE_BUILD_NUMBER:-1}
 
 stage=$work/pacman/deepseek-harness
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"
@@ -93,7 +93,7 @@ PKGINFO
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-pkg=$out/deepseek-harness-${pkgver}-${pkgrel}-${pkg_arch}.pkg.tar.zst
+pkg=$out/$(release_artifact_name "$pkg_arch" pkg.tar.zst)
 
 cd "$stage"
 if command -v bsdtar > /dev/null; then

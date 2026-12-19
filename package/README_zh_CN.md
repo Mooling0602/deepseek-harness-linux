@@ -11,16 +11,18 @@
 package/common/build-app.sh
 
 # 2. 打包（在使用该格式的发行版上执行）
-package/deb/build.sh       # package/out/deepseek-harness_<version>_<amd64|arm64>.deb
-package/rpm/build.sh       # package/out/deepseek-harness-<version>-<release>.<x86_64|aarch64>.rpm
-package/pacman/build.sh    # package/out/deepseek-harness-<version>-1-<x86_64|aarch64>.pkg.tar.zst
-package/appimage/build.sh  # package/out/DeepSeek-Harness-<version>-<x86_64|aarch64>.AppImage
-package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|arm64>.tar.zst
+package/deb/build.sh       # package/out/deepseek-harness-<artifact-version>-linux-<x86_64|aarch64>.deb
+package/rpm/build.sh       # package/out/deepseek-harness-<artifact-version>-linux-<x86_64|aarch64>.rpm
+package/pacman/build.sh    # package/out/deepseek-harness-<artifact-version>-linux-<x86_64|aarch64>.pkg.tar.zst
+package/appimage/build.sh  # package/out/deepseek-harness-<artifact-version>-linux-<x86_64|aarch64>.AppImage
+package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-linux-<x86_64|aarch64>.tar.zst
 ```
 
 各打包脚本可选传入 `<app-dir>` 与 `<output-dir>`，默认分别为 `package/out/linux-unpacked` 和 `package/out`。
 
-第一步按宿主架构构建 payload；可显式设置 `DSH_PACKAGE_ARCH=arm64`（或 `x64`）。如果宿主架构与请求的 payload 不一致会直接拒绝，因为上游流程会执行刚刚准备好的 Electron 与 Python 运行时。各打包脚本从 payload 里的 ELF 启动器读取架构，因此包元数据与文件名始终与其中的二进制一致。格式映射为：`x64` 对应 Debian `amd64`、RPM `x86_64`、pacman `x86_64`、AppImage `x86_64`、tarball `x64`；`arm64` 对应 Debian `arm64`、RPM `aarch64`、pacman `aarch64`、AppImage `aarch64`、tarball `arm64`。
+`<artifact-version>` 是受跟踪的下游发布版本，例如 `0.3.0-rc.4-1`。当 `package/common/downstream-version.json` 为 `unreleased` 时，打包使用官方版本作为开发构建的回退名称。
+
+第一步按宿主架构构建 payload；可显式设置 `DSH_PACKAGE_ARCH=arm64`（或 `x64`）。如果宿主架构与请求的 payload 不一致会直接拒绝，因为上游流程会执行刚刚准备好的 Electron 与 Python 运行时。各打包脚本从 payload 里的 ELF 启动器读取架构，因此包元数据与发布附件名始终与其中的二进制一致。Debian 包元数据使用 `amd64` 或 `arm64`；RPM、pacman 与 AppImage 元数据使用 `x86_64` 或 `aarch64`；所有最终附件名统一使用 `x86_64` 或 `aarch64`。
 
 第一步的构建要求：与 payload 架构一致的 Linux x86_64 或 aarch64 宿主、带 corepack 的 `package/common/version.json` 中 `nodeVersion` 精确固定的 Node.js 版本（当前为 `24.22.3`）、带 C 链接器的 Rust 工具链（`cargo` 与 `rustc`）、`curl`、`tar`，约 10 GB 空闲磁盘并联网。`build-app.sh` 与 CI 工作流都会强制校验 Node.js 版本；Cargo 会下载固定后端锁定的 crate。上游流程会从发布源下载固定版本的 Electron 与 Python/Node 运行时；源码本身由 `package/common/version.json` 中的校验和验证。
 
@@ -33,6 +35,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 | `package/common/build-app.sh` | 获取、构建并组装 `package/out/linux-unpacked` |
 | `package/common/downstream-version.json` | 受跟踪的下游发布版本（首次 release commit 前为 `unreleased`），由 release commit 更新 |
 | `package/common/arch.sh` | 从 payload 的 ELF 启动器读取架构 |
+| `package/common/release.sh` | 校验发布版本并生成统一附件名与原生包修订字段 |
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
 | `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
 | `package/common/linux-target-patch.mjs` | 把固定的上游打包脚本扩展到 linux-arm64，并接入 arm64 的 sharp 后端 |
@@ -45,7 +48,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<version>-linux-<x64|a
 
 `.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。推送的 head commit 标题使用 `chore` 或 `docs` 类型（可带 scope 或 `!` 破坏性标记），或使用 `ci(no-build)`、`ci(no-build)!` 类型时，会跳过构建；普通 `ci` 和 `ci(build)` 仍会构建，手动触发则始终构建。被跳过的推送不会取消更早的构建：工作流不再设置跨 run 取消。产物作为构建 artifact 上传，发布交给 `.github/workflows/release.yml`。
 
-`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。标题符合 `release: v<version>` 的提交会触发它，提交中也可以包含其他改动；工作流校验受跟踪版本、提交标题与 CHANGELOG 小节，不检查提交改动了哪些文件。release commit 本身可以是 merge commit，但它的标题必须符合发布规范，并且被合并的分支不含其他 release commit；标题为其他信息的 merge commit 不能夹带 release commit。工作流等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会沿 main 的第一父提交历史定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布，包元数据也继续使用官方版本而不是下游构建后缀。
+`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。推送到 `main` 且 head commit 标题符合 `release: v<version>` 时会触发，不再按受跟踪版本文件的变化路径过滤；提交中也可以包含其他改动，工作流校验受跟踪版本、提交标题与 CHANGELOG 小节，不检查提交改动了哪些文件。release commit 本身可以是 merge commit，但它的标题必须符合发布规范，并且被合并的分支不含其他 release commit；标题为其他信息的 merge commit 不能夹带 release commit。工作流等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。它只接受与发布版本、格式和架构对应的统一命名。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会沿 main 的第一父提交历史定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布。
 
 ## 安装内容
 
@@ -55,7 +58,7 @@ AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `i
 
 在当前桌面，`at-spi` 使用 AT-SPI 发现应用和窗口、执行元素动作，并通过 portal 截取窗口。当前桌面的 `visual` 是有明确边界的 best-effort 路径：它按标题或应用 ID 匹配新出现的窗口，截图使用每次驱动连接由用户选择的一次 portal 显示器串流作为输出画面观察，而非经过归属核验的应用窗口；从桌面条目解析的授权卡片图标仅用于展示，不证明应用归属。视觉模式的激活、指针和键盘输入都不保证局限于所指应用：指针动作需要最新的选中输出截图、可读取的输出布局，并在每次调用中传入 `useSystemInput: true`；键盘输入通过全局 `uinput` 发给当前焦点；当前桌面的 `typeText` 没有系统输入路径。AT-SPI 系统输入的前台核验依赖完整 X11 会话的 EWMH，或广告 wlroots foreign-toplevel 协议并提供匹配 seat 的 Wayland 合成器；GNOME 与 KDE Wayland 尚未验证。虚拟屏使用 `sway` 与 `grim`，自带独立的指针和键盘。每次 `getApp` 和 `launchApp` 都必须显式指定 `mode`（`current` 或 `virtual`）与 `interaction`（`at-spi` 或 `visual`）。取得应用授权后，`getApp` 可在所选环境和交互方式下启动未运行的安装项：当前桌面在登录图形会话中启动获准的桌面条目，并在出现新鲜的 AT-SPI 或 best-effort 视觉目标后才返回；虚拟屏在私有会话中启动。常规流程中获准的待启动应用会在 `getApp` 内自动完成启动；`launchApp` 与 `app.launch` 只接受属于该环境的现有待启动句柄，不能为已运行应用另起实例。若任务需要 cua 无法提供的启动参数或环境变量，`linux-app-launch` 技能允许按 Linux 启动例外经适当授权直接由 shell 启动；这条路径不返回 cua 句柄，也绝不绕过应用、Portal 或系统输入授权决定，操作前必须重新发现应用并取得新句柄。`DSH_CUA_CAPTURE` 不再被读取；截图和虚拟屏行为由插件配置中的 `indicator`、`preview`、`virtualScreen` 和 `screenshotTimeoutMs` 控制。当前桌面视觉截图默认只在对应驱动连接内保留用户的 Portal 显示器选择；启用 `saveScreenCaptureAuthorization`（默认关闭，界面显示为**保存屏幕捕获授权**）后，驱动会请求 Portal 持久保存选择，并把其不透明恢复令牌存入私有状态文件，供后续新建的驱动连接提交以尽量免去再次选择。私有跨进程锁会把令牌恢复与替换串行化到 Portal 的 Start 响应，并在校验串流之前保存替换令牌；等待计入截图时限，锁或状态目录不可用时截图会失败。Linux 权限页补丁会将该 provider 设置作为「偏好设置」中的开关展示，并写回 `cua-linux` 配置条目。关闭该选项后不再使用令牌，并在下次 helper 启动时尝试删除本地副本，但不会撤销 Portal 自己的授权；存储不可访问或其他进程持锁时可能删除失败。当前桌面 AT-SPI 不可用时，补充技能 `linux-at-spi-setup` 会要求模型主动提出经用户授权的设置流程，把文档中的检查、启用与恢复命令作为起点，并在授权范围内自行诊断和解决会话环境的具体故障，而不是把第一条 shell 报错当作最终阻塞或静默降级到视觉交互；DSH 与插件本身不负责开启 AT-SPI。`offerSkill: true` 时注册共享的 `computer-use` 技能与两个 Linux 补充技能（`linux-at-spi-setup` 和 `linux-app-launch`），并随提供方卸载而撤回；`offerSkill: false` 时均不注册，平台指引仍内联保留启用步骤和启动规范。
 
-包版本沿用上游版本：`0.3.0-rc.4` 在 Arch 上记为 `0.3.0rc4`，在 RPM 上记为 `0.3.0` 并加预发布 `Release:` 后缀；Debian 包保留上游原始版本号。
+内置 DSH payload 保留字面官方版本，因此 `dsh --version` 仍报告 `0.3.0-rc.4`。包格式原生修订字段独立于 payload 记录下游构建号：Debian 写入 `Version: 0.3.0-rc.4-1`（上游 `0.3.0-rc.4`，Debian revision `1`），RPM 使用 `Version: 0.3.0` 与 `Release: 0.1.rc4.1`，Arch 使用 `pkgver = 0.3.0rc4-1`。尚未发布的开发构建不追加下游构建号：Debian 保留字面官方版本，RPM 保留 `Release: 0.1.rc4`，Arch 使用 `pkgrel = 1`。
 
 ## Linux 补丁
 

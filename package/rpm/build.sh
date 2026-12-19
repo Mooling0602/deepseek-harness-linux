@@ -13,11 +13,9 @@ app=${1:-$root/package/out/linux-unpacked}
 out=${2:-$root/package/out}
 work=${DSH_PACKAGE_WORK:-$root/package/.work}
 
-version=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$root/package/common/version.json")
-if [ -z "$version" ]; then
-  echo "rpm: cannot read version from package/common/version.json" >&2
-  exit 1
-fi
+source "$root/package/common/release.sh"
+resolve_release_versions "$root"
+version=$RELEASE_OFFICIAL_VERSION
 if ! command -v rpmbuild > /dev/null; then
   echo "rpm: rpmbuild is missing; run this on Fedora/RHEL (dnf install rpm-build) or install rpm" >&2
   exit 1
@@ -41,6 +39,11 @@ if [ "$rpm_version" = "$version" ]; then
 else
   pre=${version#*-}
   rpm_release="0.1.${pre//./}"
+fi
+# RPM's native Release component carries the downstream build number; Version
+# remains the normalized official version and the payload is left untouched.
+if [ -n "$RELEASE_BUILD_NUMBER" ]; then
+  rpm_release=$rpm_release.$RELEASE_BUILD_NUMBER
 fi
 changelog_date=$(LC_ALL=C date '+%a %b %d %Y')
 
@@ -125,5 +128,6 @@ if [ -z "$built" ]; then
   echo "rpm: rpmbuild produced no package" >&2
   exit 1
 fi
-cp "$built" "$out/"
-echo "rpm: $out/$(basename "$built")"
+artifact=$out/$(release_artifact_name "$arch_label" rpm)
+cp "$built" "$artifact"
+echo "rpm: $artifact"

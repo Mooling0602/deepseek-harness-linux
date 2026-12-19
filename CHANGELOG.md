@@ -7,9 +7,9 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 ## Header
 
 > [!NOTE]
-> Download the attached package for your Linux distribution and CPU architecture: Debian (`.deb`), Fedora/RHEL (`.rpm`), Arch Linux (`.pkg.tar.zst`), AppImage or portable tarball. Package metadata keeps the pinned official DeepSeek Harness version; the trailing build number identifies this downstream packaging release.
+> Download the attached package for your Linux distribution and CPU architecture: Debian (`.deb`), Fedora/RHEL (`.rpm`), Arch Linux (`.pkg.tar.zst`), AppImage or portable tarball. Release files are named `deepseek-harness-<downstream-version>-linux-<x86_64|aarch64>.<extension>`; the downstream build number also appears in supported native package revisions. The bundled DSH still reports the pinned official DeepSeek Harness version.
 >
-> 从下面提供的软件包中，选择适合你 Linux 发行版和 CPU 架构的：Debian (`.deb`), Fedora/RHEL (`.rpm`), Arch Linux (`.pkg.tar.zst`), AppImage 或便捷归档。软件包的元数据版本将和官方客户端保持一致，这里的下游打包只是附加构建次数标记。
+> 从下面提供的软件包中，选择适合你 Linux 发行版和 CPU 架构的：Debian (`.deb`), Fedora/RHEL (`.rpm`), Arch Linux (`.pkg.tar.zst`), AppImage 或便捷归档。发布文件统一命名为 `deepseek-harness-<下游版本>-linux-<x86_64|aarch64>.<扩展名>`，下游构建号也会出现在包格式原生支持的修订字段中；内置 DSH 仍报告固定的官方 DeepSeek Harness 版本。
 
 ## Endfix
 
@@ -25,6 +25,7 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 ### Fixes
 
 - Updated the pinned Linux Computer Use backend (`43b7602`) to serialize Portal restore-token rotation across driver processes, save a replacement token before stream validation, and report cleanup failures when saved screen-capture authorization is disabled.
+- Aligned Debian, RPM, Arch Linux, AppImage and tarball release assets to `deepseek-harness-<downstream-version>-linux-<x86_64|aarch64>.<extension>`. Packaging scripts emit the final names directly; Debian revisions, RPM `Release` values and Arch `pkgrel` values carry the downstream build number while the bundled DSH continues to report the official client version. The Release workflow triggers from the release commit without a path filter and rejects non-canonical asset names.
 
 **中文：**
 
@@ -34,6 +35,7 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 **修复：**
 
 - 将固定的 Linux 电脑操作后端更新至 `43b7602`，在驱动进程间串行化 Portal 恢复令牌轮换，在校验串流前保存替换令牌，并在关闭屏幕捕获授权持久保存时报告本地令牌清理失败。
+- 将 Debian、RPM、Arch Linux、AppImage 与 tarball 的发布附件统一为 `deepseek-harness-<下游版本>-linux-<x86_64|aarch64>.<扩展名>`。打包脚本直接生成最终文件名；Debian revision、RPM `Release` 与 Arch `pkgrel` 记录下游构建号，同时内置 DSH 继续报告官方客户端版本。Release 工作流不再依赖路径过滤，而是由 release 提交标题触发，并拒绝不符合统一命名的附件。
 
 ## 0.3.0-rc.3-1
 

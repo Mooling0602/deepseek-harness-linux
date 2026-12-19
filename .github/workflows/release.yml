@@ -6,8 +6,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - package/common/downstream-version.json
   workflow_dispatch:
     inputs:
       version:
@@ -100,6 +98,7 @@ jobs:
         run: |
           node "$RUNNER_TEMP/release-toolkit/collect-release-assets.mjs" \
             --sha "${{ steps.prepare.outputs.target_sha }}" \
+            --version "${{ steps.prepare.outputs.version }}" \
             --output "$RUNNER_TEMP/release-assets"
       - name: Ensure annotated release tag
         env:
