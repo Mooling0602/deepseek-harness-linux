@@ -33,6 +33,10 @@ Then use `inputs.deepseek-harness-linux.packages.${pkgs.system}.deepseek-harness
 
 `default.nix` exposes the same attributes for non-flake use (`nix-build ./default.nix -A deepseek-harness-git`), but it expects the `importPnpmLock` overlay from [importPnpmLock.nix](https://tangled.org/scrumplex.net/importPnpmLock.nix) to be present in `pkgs` — the flake wires that up, `nix-build` does not.
 
+## CI
+
+The `.github/workflows/nix.yml` workflow builds all three packages with `nix build` on native x86_64 and aarch64 runners. It follows the distro workflow's push filters and supports manual dispatch. The CLI packages run their install-check version probes, and the desktop package runs its anchor, identity and runtime guards during the build.
+
 ## Updating
 
 Each package has an `update.sh` that resolves a new upstream release and rewrites its pins: `git/update.sh` also keeps the desktop package's README version line in sync, because the desktop package derives `version` and `pnpmVersion` from `git/hashes.json` instead of restating them. The desktop package's patch anchors and measurement notes are deliberately left alone — they are evidence of a manual re-check, and the update script only touches pins.

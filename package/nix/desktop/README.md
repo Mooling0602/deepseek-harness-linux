@@ -395,8 +395,9 @@ environment.systemPackages = [ inputs.deepseek-harness-linux.packages.${pkgs.sys
 
 - **Linux x86_64 and aarch64.** Both architectures use the same assembly;
   `sharpLibvips` selects the sharp native addon of the host CPU. The distro
-  package CI builds and packages arm64 payloads, while Nix builds are not part
-  of that workflow.
+  package CI builds and packages arm64 payloads. The separate
+  `.github/workflows/nix.yml` workflow builds all Nix packages, including the
+  desktop package and its build-time probes, on native x64 and arm64 runners.
 - **Closure size.** The output itself is ~384 MB (the Electron binary is
   ~258 MB of it). At runtime it reuses the `deepseek-harness-git` store tree
   for the bundled dsh payload, so the two packages share one copy of the

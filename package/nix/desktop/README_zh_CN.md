@@ -321,7 +321,8 @@ environment.systemPackages = [
 
 - **Linux x86_64 与 aarch64。** 两种架构使用同一套装配流程；`sharpLibvips`
   按宿主 CPU 选择 sharp 的原生插件。发行版包的 CI 会构建并打包 arm64 payload，
-  但 Nix 构建不在该工作流内。
+  独立的 `.github/workflows/nix.yml` 工作流会在原生 x64 与 arm64 runner 上
+  构建全部 Nix 包，包括桌面包及其构建期探针。
 - **闭包体积。** 产物自身约 384 MB（其中 Electron 二进制约 258 MB）。运行时它会复用
   `deepseek-harness-git` 的 store 目录树来承载内置 dsh 负载，因此两个包共享同一份
   应用，而非各自复制。

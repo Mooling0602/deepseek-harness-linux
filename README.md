@@ -40,3 +40,5 @@ nix build .#deepseek-harness-desktop
 ```
 
 It provides the CLI built from the upstream tag tarball (`deepseek-harness-git`), the npm-tarball variant (`deepseek-harness`) and the Linux desktop application (`deepseek-harness-desktop`). See [its README](package/nix/README.md).
+
+The `.github/workflows/nix.yml` workflow builds all three packages natively on x86_64 and aarch64 runners, so their build-time install checks and guards run in CI. It uses the same push filters as the distro workflow and can also be dispatched manually.

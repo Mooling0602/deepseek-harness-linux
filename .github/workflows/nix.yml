@@ -1,0 +1,70 @@
+name: Nix packages
+
+# Build every flake package natively on both supported architectures, so the
+# Nix expressions, pinned sources and install-phase guards are exercised in CI
+# instead of only on a local machine. This is separate from Linux packages:
+# that workflow assembles distro payloads without Nix, while this one builds
+# the flake outputs directly. Push skip rules match the distro workflow so a
+# no-build commit type starts no runner here either.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    name: Nix packages (${{ matrix.arch }})
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      !(
+        startsWith(github.event.head_commit.message, 'chore:') ||
+        startsWith(github.event.head_commit.message, 'chore!:') ||
+        startsWith(github.event.head_commit.message, 'chore(') ||
+        startsWith(github.event.head_commit.message, 'docs:') ||
+        startsWith(github.event.head_commit.message, 'docs!:') ||
+        startsWith(github.event.head_commit.message, 'docs(') ||
+        startsWith(github.event.head_commit.message, 'ci(no-build):') ||
+        startsWith(github.event.head_commit.message, 'ci(no-build)!:')
+      ) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Leave headroom under the release workflow's three-hour wait for CI.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ github.token }}
+          # Keep the build closure reachable from the result links so the cache
+          # action's garbage collection keeps what a rebuild needs.
+          extra_nix_config: |
+            keep-derivations = true
+            keep-outputs = true
+      - name: Restore and save Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ matrix.arch }}-${{ github.sha }}
+          restore-prefixes-first-match: nix-${{ matrix.arch }}-
+          gc-max-store-size-linux: 5G
+      - name: Build Nix packages
+        run: |
+          nix build --print-build-logs --keep-going --out-link result-nix \
+            .#deepseek-harness \
+            .#deepseek-harness-git \
+            .#deepseek-harness-desktop
+      - name: Show build outputs
+        run: |
+          ls -l result-nix*
+          df -h /nix /
