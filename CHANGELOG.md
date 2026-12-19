@@ -22,10 +22,18 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 - Updated the pinned DeepSeek Harness client to official `0.3.0-rc.4`, including its Bash tool description fixes, and refreshed the Nix pins, npm lockfile and package metadata for x86_64 and aarch64.
 - Updated the pinned Linux Computer Use backend for RC.4 while retaining the Linux permission and screen-capture authorization patches.
 
+### Fixes
+
+- Updated the pinned Linux Computer Use backend (`43b7602`) to serialize Portal restore-token rotation across driver processes, save a replacement token before stream validation, and report cleanup failures when saved screen-capture authorization is disabled.
+
 **中文：**
 
 - 将固定的 DeepSeek Harness 客户端更新到官方 `0.3.0-rc.4`，包含上游 Bash 工具说明修复，并同步刷新 x86_64、aarch64 的 Nix 固定值、npm 锁文件与软件包元数据。
 - 将固定的 Linux 电脑操作后端更新为兼容 RC.4 的版本，同时保留 Linux 权限与屏幕捕获授权补丁。
+
+**修复：**
+
+- 将固定的 Linux 电脑操作后端更新至 `43b7602`，在驱动进程间串行化 Portal 恢复令牌轮换，在校验串流前保存替换令牌，并在关闭屏幕捕获授权持久保存时报告本地令牌清理失败。
 
 ## 0.3.0-rc.3-1
 

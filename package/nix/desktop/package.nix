@@ -59,8 +59,8 @@ let
   # driver repository's own Nix files target its standalone layout and are not
   # evaluated here.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/2279f0e0251789b17d2e7ac34096c60801814c42";
-    sha256 = "sha256-ia94FtOnxq9mpyiL1vyABMSidPCKy8UdTK1TTmQMHLw=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/43b76021eff933e1916476c2f1692a2ebf774f6d";
+    sha256 = "sha256-ejnT0xm7kuGREo2q8YKGCwQ3ksoHID8lzShzX5d6lmo=";
   };
   cuaPermissionPatch = ../../../src/cua-linux-permissions-patch.mjs;
   # The upstream provider is read-only. Copy only its runtime files into a
