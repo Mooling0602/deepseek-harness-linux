@@ -15,6 +15,40 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
+## Unreleased
+
+### Features
+
+- Updated the pinned DeepSeek Harness client to official `0.4.0-alpha.2` and refreshed the Git and Desktop Nix source pins, pnpm lockfile and downstream version metadata. The npm-tarball Nix package remains at `0.3.0-rc.4` until upstream publishes `0.4.0-alpha.2` to npm.
+- Reworked Linux Computer Use as a plugin: packaging compiles the pinned `@mooling0602/dsh-cua-linux` provider and its `dsh-cua-atspi` and `dsh-cua-ui` helpers, installs it as an external plugin and admits it to the shared `cua-runtime` group. The provider serves only the logged-in Current Desktop and uses the shared `computer-use` skill; virtual-screen modules, drivers and dependencies were removed.
+- The shared CUA Preferences section now includes the Linux provider's **Save screen capture authorization** switch backed by the plugin's `cua-linux` config and its localized labels. The build keeps that config field volatile for DSH settings and adapts the plugin installation check.
+- Completed Linux CUA localization across all eight client languages (`en`, `zh`, `ja`, `es`, `fr`, `de`, `ru`, `pt`). Plugin metadata and capture-authorization copy now come from provider-owned locale files, and the shared-client patch selects a Linux-specific permissions introduction without changing the shared macOS/Windows wording.
+
+### Fixes
+
+- Updated the Desktop menu bar hide, signal shutdown, window glass, and Edit/context-menu localization patches to `0.4.0-alpha.2`. Removed downstream tray, close-notice and quit-label patches because upstream now provides those Linux behaviors.
+- DSH 0.4's self-drawn Linux titlebar, its Application/Edit menu and its window buttons are now hidden automatically on tiling compositors (including umbriel, niri, Hyprland, Sway and i3), and the welcome window drops its empty caption row and controls too. `DSH_DESKTOP_TITLEBAR=show` keeps the upstream titlebar and `DSH_DESKTOP_TITLEBAR=hide` forces it away elsewhere.
+- Fixed the Linux window glass losing its blur outside the sidebar under the 0.4 AppFrame layout. The new centre and bottom columns and the caption strip now stay transparent above the translucent frame, so the compositor blur is visible across the main area again.
+- Removed the retired virtual-screen dependencies (`sway`, `grim`, `libxkbcommon` CLI tools and their Nix inputs) from deb, RPM, pacman and Nix packaging.
+- Restored Linux permission handling in the shared 0.4 CUA provider: the host permission schema, generated host, remote and client codecs, and the client's status card, readiness check and setup copy now accept Linux's AT-SPI and screen-capture observation, fixing the **System permissions** `invalid_union` error. The Linux provider's capture preference remains in Preferences.
+- Updated the pinned Linux CUA backend so AT-SPI, Portal capture and system-input availability are probed independently. A missing accessibility registry no longer hides working screen capture or system-input capability in native permission reports.
+
+**中文：**
+
+- 将固定的 DeepSeek Harness 客户端更新到官方 `0.4.0-alpha.2`，并同步刷新 Git 与 Desktop 的 Nix 源码固定值、pnpm 锁文件及下游版本元数据。由于上游尚未把 `0.4.0-alpha.2` 发布到 npm，npm-tarball Nix 包仍停留在 `0.3.0-rc.4`。
+- 将 Linux 电脑操作重构为插件：打包编译固定的 `@mooling0602/dsh-cua-linux` 提供方及其 `dsh-cua-atspi`、`dsh-cua-ui` helper，把它作为外部插件安装并接入共享 `cua-runtime` 分组。提供方只服务当前登录桌面并使用共享 `computer-use` 技能；移除了虚拟屏模块、驱动和依赖。
+- 共享 CUA 的「偏好设置」区域现在包含 Linux 提供方的**保存屏幕捕获授权**开关，写入插件的 `cua-linux` 配置并使用其本地化标签。构建副本对该配置字段保留 volatile 语义以适配 DSH 设置，并适配插件的安装检查。
+- 补齐 Linux CUA 在全部八种客户端语言（`en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt`）下的本地化。插件元数据与捕获授权文案现在来自提供方自己的 locale 文件；共享客户端补丁按平台选择 Linux 专用权限说明，不再改写 macOS 与 Windows 的共享文案。
+
+**修复：**
+
+- 把桌面端隐藏菜单栏、信号退出、窗口毛玻璃及编辑/右键菜单本地化补丁更新到 `0.4.0-alpha.2`。上游现已提供 Linux 托盘、关闭提示处理和退出项标签，因此移除了对应的下游补丁。
+- DSH 0.4 自绘的 Linux 标题栏及其 Application/Edit 菜单、窗口按钮现在会在平铺合成器下自动隐藏（包括 umbriel、niri、Hyprland、Sway 与 i3），欢迎窗口也一并去掉空标题栏行和窗口按钮。`DSH_DESKTOP_TITLEBAR=show` 保留上游标题栏，`DSH_DESKTOP_TITLEBAR=hide` 可在其他环境强制隐藏。
+- 修复 Linux 窗口毛玻璃在 0.4 AppFrame 布局下只有侧边栏模糊的问题。新增的中间列、底部行与标题栏条带现在保持在半透明 frame 之上透明，合成器的模糊重新覆盖整个主区域。
+- 从 deb、RPM、pacman 与 Nix 打包中移除已退役的虚拟屏依赖（`sway`、`grim`、`libxkbcommon` 命令行工具及对应的 Nix 输入）。
+- 恢复共享 0.4 CUA 提供方的 Linux 权限处理：host 权限 schema、生成的 host、remote 与客户端 codec，以及客户端状态卡片、就绪判断与设置弹窗文案现在接受 Linux 的 AT-SPI 与屏幕捕获观测，修复「系统权限」的 `invalid_union` 报错。Linux 提供方的捕获偏好仍保留在「偏好设置」中。
+- 更新固定的 Linux CUA 后端，使 AT-SPI、Portal 捕获与系统输入能力彼此独立探测。缺少无障碍注册表时，原生权限报告不再把可用的屏幕捕获或系统输入能力误报为不可用。
+
 ## 0.3.0-rc.4-1
 
 ### Features

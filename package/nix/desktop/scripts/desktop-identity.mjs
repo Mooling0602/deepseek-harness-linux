@@ -11,19 +11,20 @@
  *   StartupWMClass       the X11 half of the same lookup
  *
  * Electron does not let the packager pick the app id unless the application
- * manifest carries `desktopName`. apps/desktop/package.json carries none and
- * declares only `"name": "@deepseek-ai/dsh-desktop"`, so the id is whatever
- * Electron's own fallback makes of that name -- a lowercased, hyphenated slug
- * (lib/browser/desktop-name.ts), which is "deepseek-ai-dsh-desktop" today.
+ * manifest carries `desktopName`. DSH 0.4.0-alpha.2 sets
+ * `"desktopName": "deepseek-harness.desktop"` in apps/desktop/package.json
+ * (alongside `"name": "@deepseek-ai/dsh-desktop"`), so the id is whatever
+ * Electron derives from that manifest field -- today "deepseek-harness".
  *
  * That is the trap this script exists for. The id is *derived*, so an upstream
- * rename of the private package would move it and silently stop matching the
- * installed .desktop file -- the icon quietly reverts to the generic Wayland
- * one, with nothing in any log to say why. Rather than restate the slug in
- * desktop.nix and hope, the identity is re-derived here with the exact algorithm
- * the shipped Electron runs, and the .desktop file, its StartupWMClass and its
- * Icon= are checked against the value that comes out. A drift in either
- * direction fails the build and names both sides.
+ * change to desktopName (or a removal that falls back to a slug of app.name)
+ * would move it and silently stop matching the installed .desktop file -- the
+ * icon quietly reverts to the generic Wayland one, with nothing in any log to
+ * say why. Rather than restate the derived id in desktop.nix and hope, the
+ * identity is re-derived here with the exact algorithm the shipped Electron
+ * runs, and the .desktop file, its StartupWMClass and its Icon= are checked
+ * against the value that comes out. A drift in either direction fails the
+ * build and names both sides.
  *
  * Algorithm and wiring, read from Electron's own Linux sources:
  *   lib/browser/init.ts:136        app.setDesktopName(packageJson.desktopName || defaultDesktopName(app.name))
@@ -33,10 +34,6 @@
  *   shell/common/platform_util_linux.cc:471    GetXdgAppId strips a ".desktop" suffix
  *   shell/browser/native_window_views.cc:321   WM_CLASS and the Wayland app id
  *                                              are set from that one value
- *
- * Verified against a running window on niri 25.x: the shipped tree reports
- * app_id "deepseek-ai-dsh-desktop", which is what deriveAppId() returns for its
- * manifest.
  */
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
@@ -96,9 +93,8 @@ if (derivedId !== expectedId) {
   console.error(`desktop identity:   productName  ${JSON.stringify(manifest.productName)}`)
   console.error(`desktop identity:   desktopName  ${JSON.stringify(manifest.desktopName)}`)
   console.error("desktop identity: the window would no longer match the installed .desktop file, and a Wayland")
-  console.error("desktop identity: task bar would fall back to its generic icon. Upstream renamed the package:")
-  console.error(`desktop identity: move desktopId in desktop.nix to "${derivedId}" (and rename the desktop entry),`)
-  console.error("desktop identity: or pin the identity by adding a desktopName field to the app manifest.")
+  console.error("desktop identity: task bar would fall back to its generic icon. Reconcile desktopId in desktop.nix")
+  console.error(`desktop identity: with the upstream manifest's desktopName (derived id "${derivedId}").`)
   process.exit(1)
 }
 

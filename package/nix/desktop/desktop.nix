@@ -13,29 +13,26 @@
 #                                               pnpm CLI
 #   resources/icon.png                          window/taskbar icon
 #
-# Beyond assembly, the install phase rewrites the bundled main process with
-# four Linux shell behaviours (desktop-shell-patch.mjs):
+# Beyond assembly, the install phase rewrites the bundled main process and
+# preloads with Linux shell behaviours (desktop-shell-patch.mjs,
+# desktop-window-glass.mjs, desktop-menu-locale.mjs and desktop-titlebar.mjs).
+# The main-process shell patches add:
 #
-#   - the tray icon is created on Linux as well (upstream gates it on win32),
-#     registering over StatusNotifierItem like every Electron tray on Linux and
-#     fed with the PNG application icon, because nativeImage decodes PNG and
-#     JPEG only and upstream ships just a Windows ICO for the tray;
-#   - the one-time background-close notice is shown on Linux as well (upstream
-#     gates it on win32), where closing the window hides it to that tray;
 #   - DSH_DESKTOP_HIDE_MENUBAR (default 1) hides the window menu bar through
 #     setMenuBarVisibility, which keeps the application menu and its
 #     accelerators alive; =0 shows the bar. Upstream exposes no control for
-#     this, hence the environment variable;
-#   - SIGINT/SIGTERM quit through the shell's own teardown and the Host spawns
-#     detached (adapted from Moraxyc/deepseek-harness.nix
+#     this, hence the environment variable. Upstream 0.4 already provides the
+#     Linux tray and its close-to-background handling, so those are not repeated;
+#   - SIGINT/SIGTERM quit through the shell's own teardown, and the Host runs in
+#     its own process group (adapted from Moraxyc/deepseek-harness.nix
 #     desktop-signal-shutdown.patch, commit c9999f4): without it a terminal
 #     signal kills the process mid-run and reaches the Host through the shared
 #     process group. Drop it once upstream handles Linux terminal signals.
 #
-# Only resources/app/lib/main.js is rewritten; the upstream sources and every
-# other artifact stay untouched. Each patch asserts an anchor verified to occur
-# exactly once in the bundle, so an upstream bump that moves the code fails the
-# build instead of shipping a half-patched shell.
+# Those main-process patches rewrite resources/app/lib/main.js only; the upstream
+# sources and every other artifact stay untouched. Each patch asserts an anchor
+# verified to occur exactly once in the bundle, so an upstream bump that moves
+# the code fails the build instead of shipping a half-patched shell.
 #
 # The same file takes two further Linux patches (desktop-window-glass.mjs), which
 # give the window the glass treatment upstream implements for macOS: the main
@@ -45,17 +42,22 @@
 # counterpart of the darwin branches right below them. A compositor makes the
 # blur itself; the README documents the window rule that enables it.
 #
-# Three more patches on the same file (desktop-menu-locale.mjs) localize the
+# Two more patches on the same file (desktop-menu-locale.mjs) localize the
 # menus. The shell keeps an `en` and a `zh` message table and drives most of its
-# own menu items from it, but the standard Edit menu, the right-click menu and
-# the application menu's quit item were left to Electron -- which on Linux
-# renders role labels in English whatever the locale, so a Chinese desktop showed
-# 应用 next to an English "Edit". The patches spell those items out with labels
-# read from the very same table: an English session resolves to the `en` table
-# and shows "Edit"/"Undo"/..., never Chinese, and because the templates are built
-# inside the functions the shell re-runs on a locale change, switching language
-# re-labels the menus instead of leaving them stale. macOS is untouched -- AppKit
-# localizes its standard menu itself.
+# own menu items from it; upstream 0.4 now localizes the application menu's quit
+# item, but the standard Edit menu and the right-click menu are still left to
+# Electron -- which on Linux renders role labels in English whatever the locale,
+# so a Chinese desktop shows 应用 next to an English "Edit". The patches spell
+# those items out with labels read from the very same table: an English session
+# resolves to the `en` table and shows "Edit"/"Undo"/..., never Chinese, and
+# because the templates are built inside the functions the shell re-runs on a
+# locale change, switching language re-labels the menus instead of leaving them
+# stale. macOS is untouched -- AppKit localizes its standard menu itself.
+#
+# A separate patch (desktop-titlebar.mjs) rewrites the two preloads to leave out
+# the 0.4 Linux self-drawn caption and its titlebar-specific layout when a
+# tiling compositor is detected, or when DSH_DESKTOP_TITLEBAR selects it. The
+# README documents the detection and the override.
 #
 # The Linux desktop identity is not patched but reconciled (desktop-identity.mjs):
 # Electron derives the Wayland app id and X11 WM_CLASS from the application
@@ -208,15 +210,16 @@
 , nodeRuntimeVersion
 
   # Build-time helpers, and the upstream sources they read: the shell-patch
-  # script (four Linux behaviours applied to the bundled main process), the
-  # window glass patch (two more, on the same file), the menu-locale patch
-  # (three more, also there), the coverage guard scripts, the Host manifest
-  # whose dependencies must all be linked, the source file declaring the
-  # lifecycle protocol generation, and the anchor script with the DSH tree whose
-  # plugin manager it asks about the bundled installation.
+  # script (five Linux shell-patch anchors applied to the bundled main process), the
+  # window glass patch (two more on the same file), the menu-locale patch (two
+  # more, also there), the titlebar patch for both preloads, the coverage guard
+  # scripts, the Host manifest whose dependencies must all be linked, the source
+  # file declaring the lifecycle protocol generation, and the anchor script with
+  # the DSH tree whose plugin manager it asks about the bundled installation.
 , shellPatchScript
 , windowGlassScript
 , menuLocaleScript
+, titlebarScript
 , coverageScript
 , descriptorScript
 , identityScript
@@ -245,15 +248,14 @@ let
   # Electron derives from the application manifest, the .desktop file name the
   # shell looks the window up by, and StartupWMClass.
   #
-  # The first two are not this package's to choose. apps/desktop/package.json
-  # declares "name": "@deepseek-ai/dsh-desktop" and no desktopName, so Electron
-  # runs its own fallback -- lowercase, hyphenate, strip everything that is not
-  # [a-z0-9] (lib/browser/desktop-name.ts) -- and the live window reports
-  # "deepseek-ai-dsh-desktop" on niri. Naming the .desktop file anything else
-  # leaves the window unmatched, which is what a Wayland task bar draws as its
-  # generic icon. Rather than restate the derivation here and hope, the install
-  # phase re-derives it from the shipped manifest and fails on a mismatch.
-  desktopId = "deepseek-ai-dsh-desktop";
+  # DSH 0.4.0-alpha.2 pins the identity in apps/desktop/package.json with
+  # "desktopName": "deepseek-harness.desktop", so Electron strips the suffix
+  # and uses "deepseek-harness" for both app_id and WM_CLASS. The manifest is
+  # upstream's to change; naming the .desktop file anything else leaves the
+  # window unmatched, which is what a Wayland task bar draws as its generic
+  # icon. Rather than restate the derivation here and hope, the install phase
+  # re-derives it from the shipped manifest and fails on a mismatch.
+  desktopId = "deepseek-harness";
 
   # nixpkgs's Electron ships its payload under libexec/electron.
   electronDir = "${electron.unwrapped}/libexec/electron";
@@ -426,16 +428,15 @@ stdenvNoCC.mkDerivation {
     find "$app/lib" -name '*.tsbuildinfo' -delete
     cp -a ${appModulesTree} "$app/node_modules"
 
-    # 2a. The four Linux shell behaviours (see the header and
-    #     desktop-shell-patch.mjs): the tray on Linux with the PNG icon, the
-    #     one-time background-close notice on Linux, the DSH_DESKTOP_HIDE_MENUBAR
-    #     window menu bar hook (default: hidden), and graceful SIGINT/SIGTERM
-    #     shutdown with the Host in its own process group. They
-    #     rewrite $app/lib/main.js only -- the upstream sources and every other
-    #     artifact are untouched -- and each patch asserts its anchor is still
-    #     present exactly once, so an upstream bump that moves the code fails
-    #     here instead of shipping a half-patched shell. The script also runs
-    #     `node --check` over the rewritten bundle.
+    # 2a. The five Linux shell-patch anchors (see the header and
+    #     desktop-shell-patch.mjs): the DSH_DESKTOP_HIDE_MENUBAR window menu bar
+    #     hook at registration and after menu rebuilds, graceful SIGINT/SIGTERM
+    #     shutdown with the Host in its own process group, and the detached Host
+    #     spawn. They rewrite $app/lib/main.js only -- the upstream sources and
+    #     every other artifact are untouched -- and each patch asserts its anchor
+    #     is still present exactly once, so an upstream bump that moves the code
+    #     fails here instead of shipping a half-patched shell. The script also
+    #     runs `node --check` over the rewritten bundle.
     ${nodejs}/bin/node ${shellPatchScript} "$app/lib/main.js"
 
     # 2b. The Linux window glass, on the same file and under the same anchor
@@ -450,6 +451,14 @@ stdenvNoCC.mkDerivation {
     #     the same table the rest of the shell uses, so an English session still
     #     shows English and a locale change re-labels the menu.
     ${nodejs}/bin/node ${menuLocaleScript} "$app/lib/main.js"
+
+    # 2d. The Linux self-drawn caption is hidden automatically on tiling
+    #     compositors, and on request through DSH_DESKTOP_TITLEBAR. The main
+    #     workspace caption, its menu and its window buttons are skipped before
+    #     the layout is marked; the welcome window keeps its own preload, whose
+    #     caption row and controls are skipped in the same environment. Both
+    #     patched preloads are syntax-checked by the script.
+    ${nodejs}/bin/node ${titlebarScript} "$app/lib/preload-app.cjs" "$app/lib/preload-welcome.cjs"
 
     # 3. The bundled dsh runtime, inside the app directory (see note 2), plus the
     #    descriptor readDesktopRuntime() validates before the Host is started.

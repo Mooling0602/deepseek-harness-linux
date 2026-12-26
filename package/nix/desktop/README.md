@@ -8,7 +8,7 @@
 repacked for Linux. Upstream ships installers for Windows and macOS only; this
 package produces the equivalent runtime tree for `x86_64-linux` and `aarch64-linux`.
 
-Current version: 0.3.0-rc.4 (follows [`deepseek-harness-git`](../git)).
+Current version: 0.4.0-alpha.2 (follows [`deepseek-harness-git`](../git)).
 
 ## What this is
 
@@ -20,7 +20,7 @@ surrounding scripts download Windows/macOS-specific signing and installer
 tooling. The application's runtime code contains no platform assumption for
 Linux beyond what Electron itself provides.
 
-This package therefore **rebuilds only the assembly step**. It takes the already-built application from `deepseek-harness-git` (the same `lib/`, `renderer/` and workspace packages upstream's build produces), pairs it with nixpkgs' Electron, and writes the resource tree that `app.getAppPath()`/`process.resourcesPath` expect. No upstream source file is touched and nothing is recompiled. In addition to the Desktop-only Computer use backend and built-in plugin wiring, the bundled main process `resources/app/lib/main.js` receives Linux patches applied at install time from the repository's [`src/`](../../../src) directory: four shell behaviours from `desktop-shell-patch.mjs`, two window-glass patches from `desktop-window-glass.mjs` and three menu-locale patches from `desktop-menu-locale.mjs` (see below).
+This package therefore **rebuilds only the assembly step**. It takes the already-built application from `deepseek-harness-git` (the same `lib/`, `renderer/` and workspace packages upstream's build produces), pairs it with nixpkgs' Electron, and writes the resource tree that `app.getAppPath()`/`process.resourcesPath` expect. No upstream source file is touched and nothing is recompiled. In addition to the Desktop-only Computer use backend and built-in plugin wiring, the bundled Desktop shell receives Linux patches applied at install time from the repository's [`src/`](../../../src) directory: five shell-patch anchors in `desktop-shell-patch.mjs` on the main process, two window-glass patches from `desktop-window-glass.mjs` and two menu-locale patches from `desktop-menu-locale.mjs` on the same file, and one titlebar anchor in each preload from `desktop-titlebar.mjs` (see below).
 
 The result behaves like the official desktop build: it starts a local dsh
 server, opens the desktop window, and reads the same skill, pnpm and
@@ -28,53 +28,30 @@ primary-runtime payloads from `resources/runtime/`.
 
 ## Computer use on Linux (experimental)
 
-The built-in **Computer use** plugin includes [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) after the Windows backend. Only Desktop gets this component; neither CLI package nor your profile is modified. The package does not enable Computer use for you: open **Plugins → Built-in plugin settings** and enable **Computer use** (the profile switch is `ui-cua.enabled`).
+The built-in **Computer use** plugin includes the external [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) provider after the Windows backend. Only Desktop installs this provider; neither CLI package nor your profile is modified. The package does not enable Computer use for you: open **Plugins → Built-in plugin settings** and enable **Computer use** (the profile switch is `ui-cua.enabled`).
 
-The Linux backend builds as a self-contained RC.4 provider and uses DSH's native `installCua` registration, per-application consent and `cua_run_code` (raw `cua` in the PTC preset). Every `getApp` and `launchApp` call must choose `mode` (`current` or `virtual`) and `interaction` (`at-spi` or `visual`) explicitly: programs use `cua.getApp(selector, { mode, interaction })`, while raw calls pass `params.mode` and `params.interaction`. Current Desktop `at-spi` discovers and operates accessible applications through AT-SPI, reads approved windows and their accessibility trees, invokes controls and edits text; its screenshots use the window-only XDG ScreenCast portal picker. Current Desktop `visual` is deliberately best-effort: it matches fresh windows by title or app ID, asks separately for one user-selected portal monitor stream as an output observation, and does not verify application ownership or exact focus; permission-card artwork resolved from desktop entries is presentation-only and never proves ownership. By default that monitor selection lasts only for the driver connection. Enabling `saveScreenCaptureAuthorization` (default false, shown as **保存屏幕捕获授权**) asks Portal to persist the selection and lets the driver store only Portal's opaque restore token in a private state file for later driver connections. A private cross-process lock serializes restore and replacement through the Portal Start response, and a replacement token is saved before stream validation; waiting counts against the screenshot deadline and an unavailable lock or state directory fails the capture. The Linux permission-page patch mounts this provider setting as a Preferences switch backed by the `cua-linux` config entry. Disabling the option stops using the token and attempts to remove the local copy on the next helper start without revoking Portal's grant; removal can fail when storage is inaccessible or another process holds the lock. On the Virtual Screen, when both interactions uniquely identify the same live process, `app.setInteraction(...)` or raw `setInteraction` switches in place without relaunching or changing environment; a repeat returns `changed: false`, and a successful change invalidates earlier observations. The Current Desktop supports both interactions only through separate explicit `getApp` selections: in-place switching in either direction returns `INTERACTION_UNAVAILABLE` (repeating `visual` returns `changed: false` without checking liveness). After application consent, `getApp` can launch an idle installed entry in the explicitly selected environment and interaction: Current Desktop starts the approved desktop entry in the logged-in graphical session and waits for a fresh accessible or best-effort visual target, while the Virtual Screen launches it in the isolated session. The normal `getApp` flow completes the approved pending launch automatically; `app.launch` or raw `launchApp` accepts only an existing pending handle for that environment and never starts an extra instance of a running app. When a task needs startup flags or environment variables that cua cannot supply, the supplemental `linux-app-launch` skill permits a user-authorized direct shell launch as a narrow Linux startup exception; it returns no handle, grants no CUA access and never bypasses an application, Portal or system-input decision, so the app must be rediscovered and granted a fresh handle before operation. When a skill registry is mounted, `offerSkill` also registers the supplemental `linux-at-spi-setup` and `linux-app-launch` skills: the first proactively offers user-authorized AT-SPI setup, uses the documented check, enable and restore commands as a baseline, and requires the agent to diagnose and resolve session-specific failures within the granted scope (the plugin itself does not enable AT-SPI), while the second explains consent-bound launches and the limited direct-shell startup exception. With `offerSkill: false` all CUA skills are withheld and the setup steps and launch policy remain inline in guidance.
+The Linux provider is a normal `@mooling0602/dsh-cua-linux` plugin installed with its `lib/`, `locale/`, `src/` and native helpers under the payload. It uses DSH's shared `installCua` registration, per-application consent and `cua_run_code` (raw `cua` in the PTC preset). The provider serves only the logged-in Current Desktop. `listApps` and `findApps` return route-qualified `at-spi:` and `visual:` ids, and `getApp` accepts only those ids; there is no mode or interaction option and no Virtual Screen. AT-SPI provides accessible discovery, element actions and window-only XDG ScreenCast portal screenshots. Visual is best-effort: it matches fresh windows by title or app ID, uses one user-selected portal monitor stream per driver connection, and never proves application ownership or exact focus; desktop-entry artwork is presentation-only. Strict AT-SPI focus checks require a complete X11 EWMH session or a Wayland compositor advertising wlroots foreign-toplevel management with a matching seat; GNOME and KDE Wayland are not validated. `typeText`, `paste`, `scroll`, `drag`, `selectText`, `show`, `window.show` and `setInteraction` are not advertised. See the [provider documentation](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.md) for the full operation semantics.
 
-Focus-dependent operations require a supported desktop backend. A complete X11 session uses EWMH window metadata and `_NET_ACTIVE_WINDOW`; on Wayland the driver requires a compositor that advertises the wlroots foreign-toplevel manager and a matching seat, then verifies that the selected accessible window is the single active window. This path is validated against headless Umbriel; other wlroots-family desktops, GNOME and KDE Wayland have not been validated. Without a supported backend, strict AT-SPI activation and input return an explicit error. The driver does not invoke an external Umbriel binary. Current Desktop system input remains off until **Allow requests to use the system mouse and keyboard** is enabled in Preferences and every supported call passes `useSystemInput: true`. AT-SPI keyboard input validates the foreground target on a supported backend; Current Desktop visual input is global best-effort: keyboard input goes to the current focus, pointer actions require a fresh selected-output screenshot and a readable X11 or wlroots output layout, and they are not confined to the hinted application. The RC.4 tool schema has no system-input option for `typeText`, so Current Desktop system text entry uses AT-SPI `setValue`; `typeText` on the Virtual Screen accepts Unicode. On the Current Desktop system keyboard path, `pressKey` and `sendKeyEvent` accept printable US-layout ASCII plus named navigation, modifier and function keys.
+The Linux provider exposes its capture preference through its own `cua-linux` config and the shared CUA client's Preferences section as **Save screen capture authorization** (`saveScreenCaptureAuthorization`, default false). Enabling it lets Portal persist the selected output through its opaque restore token in private local state; it does not bypass a prompt or grant input. Plugin defaults also supply a 30-second screenshot timeout, `indicator: true`, and no preview or virtual-screen fields. The provider registers no separate Linux skill: shared CUA delivers its guide through the shared `computer-use` skill with progressive disclosure, or inline when progressive disclosure is disabled or unavailable. System input remains explicit per call with `useSystemInput: true`; visual keyboard and pointer input is global best-effort `uinput`, and strict AT-SPI input verifies an authoritative foreground target before dispatch. `typeText` is unavailable on the Current Desktop; use AT-SPI `setValue` for editable controls.
 
-The Virtual Screen is independent of the desktop backend: it runs in private Sway with its own pointer, keyboard and geometry, accepts arbitrary Unicode through `typeText(text)`, and shows a preview overlay. Its screenshots and pointer actions work without system input permission. Plugin configuration controls the indicator, preview and virtual-screen geometry through `indicator`, `preview` and `virtualScreen`; `screenshotTimeoutMs` defaults to 30 seconds to include the time needed to choose a portal window. `DSH_CUA_CAPTURE` is no longer read, and the virtual screen's appearance follows the host automatically.
+Packaging builds the plugin and both Rust helpers (`dsh-cua-atspi` and `dsh-cua-ui`) from the backend's `src/cua-linux/` layout. The plugin resolves the shared `@deepseek-ai/dsh-cua` provider already installed by DSH; its shared CUA dependency must match that provider version. The Nix derivation links the declared peers from the shared provider's pnpm tree. A writable copy of the shared provider applies two patches: `src/cua-linux-permissions-patch.mjs` adds the Linux permission observation to the host schema and its generated host, remote and client codecs, and `src/cua-linux-ui-patch.mjs` adds the Linux status card, Linux-specific permissions introduction, readiness and setup copy and the capture preference row bound to the external plugin's config, reading its labels from all eight plugin locales. Shared application consent, action schemas, tool code and the native protocol stay upstream. Because DSH settings forms write only volatile fields, `src/cua-linux-settings-patch.mjs` marks the plugin's capture field volatile in the build copy, reads its live value for the native `hello` frame, and adapts the plugin's installation check. The composition patch admits Linux to `ui-cua` and adds the `cua-linux` row to `cua-runtime` after `cua-windows`, with `agentPreset: ptc`. Computer use stays off until enabled.
 
-To test an unpublished backend, pass `cuaLinuxSource = /absolute/path/to/dsh-cua-linux;` to this package.
-
-Packaging builds the provider and Rust wrapper from the backend's `src/cua-linux/` package layout using the expressions under `package/nix/cua-linux/`; it does not evaluate the backend repository's historical RC.2 Nix files. The compiler emits all six provider modules, including `skill.js` for the supplemental `linux-at-spi-setup` and `linux-app-launch` skills. `@deepseek-ai/schemastery` resolves through explicit links. Because the upstream RC.4 shared `@deepseek-ai/dsh-cua` provider only validates macOS and Windows permission observations, the Nix package copies its writable runtime files into `cuaShared`, keeps its original pnpm links and source tree anchored in place, and runs `src/cua-linux-permissions-patch.mjs` with the Linux provider's locale directory. That patch extends the system permission result union, generated Zod and JSON codecs, type declaration and Linux status card, and mounts the provider's opt-in `saveScreenCaptureAuthorization` setting as a Preferences switch backed by the `cua-linux` config entry; application grants, action schemas and the native protocol stay unchanged. The switch's title and description come from the provider's exported `locale/en.json` and `locale/zh.json`, with other client locales falling back to English. Because RC.4 exposes only volatile fields through settings forms, `src/cua-linux-settings-patch.mjs` also marks this provider field volatile, unwraps its live value when building native startup configuration, and adapts the upstream install check's assertions. Both the backend and the built-in plugin resolve this same `cuaShared` copy. Packaging admits Linux to the built-in `ui-cua` platform gate and adds the `cua-linux` row to the `cua-runtime` group directly after `cua-windows`, with `agentPreset: ptc`; the provider defaults supply the 30-second screenshot timeout and opt-in `saveScreenCaptureAuthorization: false`. The patch fails the build if the pinned provider version or an upstream anchor changes. The permission page reports AT-SPI and portal screenshot availability, not permanent screen-recording permission.
+To test an unpublished backend, pass `cuaLinuxSource = /absolute/path/to/dsh-cua-linux;` to this package. This replaces the pinned backend tarball only; the DSH pins and npm-tarball package are unchanged. The npm-tarball package remains at `0.3.0-rc.4` until `0.4.0-alpha.2` is published to npm.
 
 ## Desktop integration (Linux)
 
-Upstream gates several desktop behaviours on `win32`, and one Linux gap is
-borrowed from a downstream fix. All four are small patches applied to the
-bundled `lib/main.js` by `desktop-shell-patch.mjs` — each anchored on text
-verified to occur exactly once in the bundle, so an upstream bump that moves
-the code fails the build instead of shipping a half-patched shell:
+Upstream 0.4 supplies its own Linux tray (including StatusNotifier behavior and its settings), close-to-background handling and localized Linux quit item, so this package no longer patches those surfaces. `desktop-shell-patch.mjs` applies the two remaining shell behaviours as exact, one-occurrence anchors in the bundled `lib/main.js`; a moved anchor fails the build:
 
-- **Tray icon.** Closing the window already hides it (page and Host keep
-  running) on every platform, but upstream creates the tray — the way back to
-  that window — on Windows only. Linux now gets the same `DesktopTray`: click
-  reopens the window, the context menu offers Open/Quit, and the first close
-  shows the one-time "you can reopen the window from the system tray" notice
-  (upstream's own Windows copy) before hiding. The icon registers over
-  StatusNotifierItem like every Electron tray on Linux; no extra library is
-  involved. On GNOME the AppIndicator extension is needed for the icon to
-  appear, as for any SNI application.
-- **Desktop notifications.** Electron sends Linux notifications through
-  `libnotify`, which it dlopens by soname at first use; when the library is
-  missing it only logs `Unable to find libnotify; notifications disabled`. The
-  launcher therefore puts `libnotify` on `LD_LIBRARY_PATH`, and the build
-  probes exactly that resolution path from inside the shipped binary, so
-  notifications cannot degrade silently. Delivery follows the FreeDesktop
-  Desktop Notifications specification and needs a notification daemon (any
-  mainstream desktop provides one).
-- **Hidden menu bar.** On Linux the application menu appears as a menu bar in
-  every window. `DSH_DESKTOP_HIDE_MENUBAR=1` (the default) hides it without
-  removing the menu, so its accelerators (Edit menu, F12 dev tools) keep
-  working; `DSH_DESKTOP_HIDE_MENUBAR=0` shows the bar again. Upstream ships no
-  control for this, hence the environment variable.
-- **Graceful signal shutdown.** `SIGINT`/`SIGTERM` now quit through the
-  shell's own teardown, and the Host spawns in its own process group so
-  terminal signals belong to the shell alone — adapted from
-  [Moraxyc/deepseek-harness.nix `desktop-signal-shutdown.patch`](https://github.com/Moraxyc/deepseek-harness.nix/commit/c9999f47789aa77f21366571c8f05449cd671f49),
-  to be dropped once upstream handles Linux terminal signals.
+- **Hidden menu bar.** On Linux the application menu appears as a menu bar in every window. `DSH_DESKTOP_HIDE_MENUBAR=1` (the default) hides it without removing the menu, so its accelerators (Edit menu, F12 dev tools) keep working; `DSH_DESKTOP_HIDE_MENUBAR=0` shows the bar again. Upstream exposes no control for this, hence the environment variable.
+- **Graceful signal shutdown.** `SIGINT`/`SIGTERM` quit through the shell's own teardown, and the Host spawns in its own process group so terminal signals belong to the shell alone. This is adapted from [Moraxyc/deepseek-harness.nix `desktop-signal-shutdown.patch`](https://github.com/Moraxyc/deepseek-harness.nix/commit/c9999f47789aa77f21366571c8f05449cd671f49) and can be dropped once upstream handles Linux terminal signals.
+
+Electron sends Linux notifications through `libnotify`, which it dlopens by soname at first use; when the library is missing it only logs `Unable to find libnotify; notifications disabled`. The launcher puts `libnotify` on `LD_LIBRARY_PATH`, and the build probes that exact resolution path from inside the shipped binary, so notifications cannot degrade silently. Delivery follows the FreeDesktop Desktop Notifications specification and needs a notification daemon (any mainstream desktop provides one).
+
+### Tiling window captions
+
+DSH 0.4 creates the Linux main window with `frame: false` and draws its own 40px caption in the preload: a drag strip, the Application/Edit menu and the minimise, maximise and close buttons. That supplies the window chrome on a floating desktop, but on a tiling compositor it repeats chrome the compositor already owns, costs a row of the window and switches the page to caption-specific layout (top padding, a caption-height sidebar toggle and tooltip placement). `desktop-titlebar.mjs` makes the workspace preload skip that caption, including its menu and buttons, before it marks the document root.
+
+The decision is automatic by default (`DSH_DESKTOP_TITLEBAR=auto`): the caption is hidden when `XDG_CURRENT_DESKTOP`, `XDG_SESSION_DESKTOP` or `DESKTOP_SESSION` names a known tiling compositor — niri, Hyprland, Sway, SwayFX, i3, umbriel, river, bspwm, dwm, awesome, qtile, herbstluftwm, xmonad, spectrwm, stumpwm, LeftWM, dwl, EXWM, newm or velox — or when the matching session or socket variable (`NIRI_SOCKET`, `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`/`SWAY_SOCKET`, `I3SOCK`, `UMBRIEL_SOCKET`, `RIVER_SOCKET`, `BSPWM_SOCKET` or `AWESOME_SOCKET`) is present. `DSH_DESKTOP_TITLEBAR=hide` hides it on Linux even under an unrecognised compositor, `DSH_DESKTOP_TITLEBAR=show` keeps upstream's caption even under a recognised one, and any other value warns and falls back to `auto`. The same decision collapses the welcome window's empty 36px caption row and skips its two controls. Other systems and non-tiling desktops keep the upstream caption; no frame option is changed, so the compositor still draws its own decoration and handles closing.
 
 ### Window glass
 
@@ -91,17 +68,9 @@ through:
   Electron offers no vibrancy or `backgroundMaterial` on Linux, and without
   `transparent` it hands the compositor an opaque surface that no page styling
   can reveal.
-- The document the bundle serves from its own `serveWebDocument()` gets an
-  injected style sheet holding the Linux counterpart of the rules the packaged
-  Web UI ships for darwin, plus the small mask script described below. Four
-  surfaces have to step aside before the backdrop is visible: the `html` and
-  `body` background, the frame element (replaced by a 72% tint of its own
-  `--dsw-alias-bg-base`, which keeps text legible over the blurred wallpaper),
-  the sidebar column together with the `--dsw-specific-sidebar-fill` token its
-  inner surface consumes, and the conversation root. Missing any one of them is
-  enough to hide the blur, since a single opaque layer covers the rest. Content
-  keeps the backgrounds it sets for itself, so cards and panels stay legible and
-  the glass shows around the interface.
+- The document the bundle serves from its own `serveWebDocument()` gets an injected style sheet holding the Linux counterpart of the rules the packaged Web UI ships for darwin, plus the small mask script described below. The surfaces that have to step aside before the backdrop is visible are the `html` and `body` background, the frame element (replaced by a 72% tint of its own `--dsw-alias-bg-base`, which keeps text legible over the blurred wallpaper), the sidebar column together with the `--dsw-specific-sidebar-fill` token its inner surface consumes, and the conversation root. Missing any one of them is enough to hide the blur, since a single opaque layer covers the rest. Content keeps the backgrounds it sets for itself, so cards and panels stay legible and the glass shows around the interface.
+
+  Upstream 0.4's AppFrame added three more full-area layers above the tinted frame: the centre column, the bottom row and the titlebar strip (`.frame::before`). The bottom row keeps an opaque `--dsw-alias-bg-base` fill in every variant; the caption variant also gives the centre column that fill and paints the strip with the sidebar token. They were not present in the layout the original Linux rules were written against, so they covered the glass across the main area and left only the sidebar blurred. This package now clears those three fills as well; the translucent tint on the frame underneath supplies the glass in the main area, and the strip stays transparent while the caption is shown under a non-tiling session or `DSH_DESKTOP_TITLEBAR=show`.
 
   Upstream hides the content scrolling under its pinned overlays with opaque
   `--dsw-alias-bg-base` fills: the composer seat's 36px fade to solid, the
@@ -124,16 +93,16 @@ through:
   band stays pinned under the overlay while the content moves. The mask image
   covers the element's whole box, so there is no image edge: only the band fades
   and everything beyond it stays untouched. The two plugin page headers fade
-  28px of content: the market head's content boxes are masked below the head's
-  own bottom edge, and the plugin page bar's around the bar's compact height
-  (its head clips to `--plugin-header-paint-height` while the list scrolls, so
-  the boundary sits there rather than at the bar box's full height). The
-  expanded think row's disclosure header does the same below its bottom edge
-  once it sticks, but over a longer 48px band — the header itself is only 24px
+  over 20px: the market head masks the content behind its own lower edge, while
+  the plugin page bar fades the first 20px of list content emerging below its
+  compact header height (`--plugin-header-compact-height`, 52px in 0.4), so the
+  boundary sits at the painted head rather than at the bar box with its
+  padding. The expanded think row's disclosure header fades the prose below its
+  bottom edge once it sticks, over a longer 32px band — the header itself is only 24px
   tall, so a band that ends at its edge would squeeze the transition into the
   header and leave it barely visible. The composer seat masks the transcript's
   message column, which is a sibling of the seat, against the seat's top edge:
-  prose fades out over the 48px above the composer and is hidden underneath it,
+  prose fades out over the 36px above the composer and is hidden underneath it,
   which is what the seat's own solid gradient used to do. That boundary follows
   the composer's height rather than the scroll, so a ResizeObserver re-measures
   it when the input card grows. No node is reparented, so each component's own
@@ -183,7 +152,7 @@ written against:
 
 ```kdl
 window-rule {
-    match app-id=r#"^deepseek-ai-dsh-desktop$"#
+    match app-id=r#"^deepseek-harness$"#
     background-effect {
         blur true
     }
@@ -198,73 +167,26 @@ wallpaper shows through the page backdrop unblurred, and text over it can lose
 contrast. To turn the effect off entirely, drop the rule, or build this package
 without step 2b.
 
-The window itself keeps `frame: true`: niri draws the decorations server side
-(rounded corners, border and focus ring, through `prefer-no-csd`,
-`clip-to-geometry` and `draw-border-with-background false`), so the client
-neither draws decorations nor needs drag regions of its own. The patch adds no
-frame option and no `-webkit-app-region` rule.
+The Linux main window is created by upstream 0.4 with `frame: false`, so this package adds no frame option and no drag region of its own. On a tiling compositor the caption patch above removes the only client-drawn titlebar; niri still draws the rounded corners, border and focus ring server side through `prefer-no-csd`, `clip-to-geometry` and `draw-border-with-background false`. When the caption is kept in a non-tiling session or with `DSH_DESKTOP_TITLEBAR=show`, upstream's 40px strip remains the drag region and the glass patch only clears its painted background.
 
 ### Menu localization
 
-The shell keeps its own `en` and `zh` message tables and drives most of its
-menu items from them, but three menu surfaces were left to Electron:
-`desktop-menu-locale.mjs` is what localizes them, and it does so without ever
-writing a Chinese string into the patch:
+The shell keeps its own `en` and `zh` message tables and drives most menu items from them. Upstream 0.4 now localizes the Linux application-menu quit item itself and registers its `Ctrl+Q` accelerator, so `desktop-menu-locale.mjs` patches the two remaining surfaces without writing a Chinese string into the patch:
 
-- **Edit menu.** `platformMenus()` builds the Edit menu as `{ role: "editMenu" }`
-  off macOS. On Linux Electron renders a role's label in English whatever the
-  locale — the running window shows `Edit`, `Undo`, `Cut`, `Select All` on a
-  `zh-CN` desktop — so the Linux branch spells the items out, each keeping its
-  role and taking its `label` from `currentDesktopLocale().messages`. Keeping
-  the roles is what preserves behaviour and the default accelerators; only the
-  labels change.
-- **Right-click menu.** The context-menu template maps an item's `role` to
-  `messages[item.role]`, but the condition enabling that was `win32`. It now
-  covers every non-macOS platform, so `Copy`/`Paste`/`Select All` follow the
-  shell's locale on Linux too.
-- **Quit item.** The application menu's quit entry read `quitApplication` on
-  macOS and `exitApplication` on Windows, with an empty `{}` for Linux. Linux
-  now gets `quitApplication` — "退出 DeepSeek Harness", the same item macOS
-  shows — rather than the bare `quit` ("退出").
+- **Edit menu.** `platformMenus()` builds the Edit menu as `{ role: "editMenu" }` off macOS. On Linux Electron renders these role labels in English whatever the locale, so the Linux branch spells the items out, keeping each role and taking its `label` from `currentDesktopLocale().messages`. Keeping the roles preserves behaviour and default accelerators; only labels change.
+- **Right-click menu.** The context-menu template maps an item's `role` to `messages[item.role]`, but the condition enabling that was `win32`. It now covers every non-macOS platform, so `Copy`/`Paste`/`Select All` follow the shell's locale on Linux too.
 
-An English session resolves to the `en` table and therefore shows
-`Edit`/`Undo`/`Copy`/`Quit DeepSeek Harness`; nothing is hardcoded to Chinese.
-The labels are read inside the functions that build the templates, and
-`platformMenus()` rebuilds its template on every call while
-`refreshApplicationMenu()` runs at startup, when the stored language preference
-loads and on the `localeChanged` IPC — so switching language re-labels the
-menus instead of leaving the previous language in place. macOS is left alone:
-AppKit localizes its standard menu itself, and the non-macOS branch is what the
-patches touch.
-
-The launcher entry is the one piece outside the shell's message table, so it is
-localized in the `.desktop` file instead: `Comment[zh_CN]` carries the Chinese
-blurb, and a desktop in any other language falls back to `Comment=`. `Name=`
-needs no variant because the product name is not translated in the shell's own
-table either.
+An English session resolves to the `en` table and shows `Edit`/`Undo`/`Copy` and upstream's `Quit DeepSeek Harness`; nothing is hardcoded to Chinese. The labels are read inside the functions that build the templates. `platformMenus()` rebuilds its template on every call, while `refreshApplicationMenu()` runs at startup, when the stored language preference loads and on the `localeChanged` IPC, so switching language re-labels the menus instead of leaving the previous language in place. macOS is left alone: AppKit localizes its standard menu itself, and the patches touch only non-macOS branches.
 
 ### Desktop identity
 
-A window finds its icon in a task bar by name, and the name has four spellings
-that all have to agree: the Wayland `app_id`, the X11 `WM_CLASS`, the
-`.desktop` file name, and the entry's `StartupWMClass`. The first two are not
-this package's to choose — Electron derives them from the application manifest
-(`packageJson.desktopName`, else a slug of `app.name`), and the window reports
-what it likes regardless of what the package installs. Those two were
-`deepseek-ai-dsh-desktop` (from the private package name
-`@deepseek-ai/dsh-desktop`) while the entry was installed as
-`deepseek-harness.desktop`, so no shell could match the pair and a Wayland task
-bar fell back to its generic icon.
+A window finds its icon in a task bar by name, and the name has four spellings that all have to agree: the Wayland `app_id`, the X11 `WM_CLASS`, the `.desktop` file name, and the entry's `StartupWMClass`. The first two are not this package's to choose — Electron derives them from the application manifest (`packageJson.desktopName`, else a slug of `app.name`).
 
-The entry is therefore named after the id Electron actually reports, and
-`StartupWMClass` carries the same value instead of the product name.
-`desktop-identity.mjs` re-derives the id from the shipped manifest with
-Electron's own algorithm and checks the file name, `StartupWMClass` and `Icon=`
-against it at build time, so an upstream rename of that private package fails
-the build and names both sides rather than silently un-matching every window.
+DSH 0.4.0-alpha.2 sets `"desktopName": "deepseek-harness.desktop"` in that manifest, so Electron uses `deepseek-harness` for the Wayland app id and X11 WM_CLASS. The `.desktop` entry is named `deepseek-harness.desktop`, `StartupWMClass` carries `deepseek-harness`, and the icons are installed under the same name.
 
-The icon is installed under the same identity, in both the raster form the
-window and tray use and the vector original upstream ships.
+`desktop-identity.mjs` re-derives the id from the shipped manifest with Electron's own algorithm and checks the file name, `StartupWMClass` and `Icon=` against it at build time, so an upstream identity change fails the build and names both sides rather than silently un-matching every window.
+
+The icon is installed under the same identity, in both the raster form the window and tray use and the vector original upstream ships.
 
 ## Layout
 
@@ -311,7 +233,7 @@ Both matter because the shipped reader (`readDesktopRuntime`, inlined into
 `lib/main.js`) type-checks them without comparing either to anything. A stale
 value would therefore be accepted silently, so the build refuses to guess.
 
-Nine things are checked at build time rather than discovered at launch (the
+Ten things are checked at build time rather than discovered at launch (the
 checks themselves live in [`scripts/`](scripts/)):
 
 - `desktop-coverage.mjs` checks that every bare import in the packaged shell
@@ -325,10 +247,13 @@ checks themselves live in [`scripts/`](scripts/)):
 - `desktop-window-glass.mjs` holds the two window-glass patches to the same
   rule: an anchor that no longer occurs exactly once fails the build by name,
   and the rewritten bundle is syntax-checked again afterwards.
-- `desktop-menu-locale.mjs` does the same for the three menu-locale patches.
+- `desktop-menu-locale.mjs` does the same for the two menu-locale patches.
   Here the anchor check is also the guard that keeps an English session English:
   a label is only ever read from the shell's message table, so an anchor that
   moved fails the build rather than leaving a hardcoded string behind.
+- `desktop-titlebar.mjs` does the same for the workspace and welcome preloads:
+  each anchor must occur once, the decision can only hide the caption on Linux,
+  and both rewritten preloads are syntax-checked afterwards.
 - `desktop-identity.mjs` re-derives the desktop id from the shipped manifest
   and refuses a tree whose entry name, `StartupWMClass` or icons disagree with
   it, so a Wayland window cannot quietly stop matching its icon.
@@ -352,23 +277,12 @@ checks themselves live in [`scripts/`](scripts/)):
 - The primary-runtime manifest's `node` field is checked against the binary
   that is actually linked.
 
-Because of this, bumping the version is
-`package/nix/git/update.sh` alone — this package has no
-pin of its own and needs no separate update step. Its lists are checked against
-the new upstream tree during the build. That script also keeps the
-`Current version:` line at the top of this file in sync, and nothing else here.
+Because of this, bumping the upstream version uses `package/nix/git/update.sh`; the Desktop package keeps no separate upstream source pin, and its lists are checked against the new upstream tree during the build. That script also keeps the `Current version:` line at the top of this file in sync. The CUA backend pin is independent and lives in `package/nix/desktop/package.nix`, with the matching `cuaRev` and `cuaSha256` in `package/common/version.json`; update them together with the backend checkout.
 
 Some version numbers in this package are recorded evidence rather than pins,
 and the update script deliberately leaves them alone:
 
-- The bundle version each patch was last verified against, in the header of
-  `desktop-shell-patch.mjs` (currently `0.2.2-rc.2`), of
-  `desktop-window-glass.mjs` (currently `0.2.2-rc.2`) and of
-  `desktop-menu-locale.mjs` (currently `0.2.2-rc.2`). Those are evidence,
-  not pins: the anchors are re-checked against every new tree by the build
-  itself, so a stale number is honest — it says which bundle the patch was last
-  inspected by eye on. Rewriting it automatically would claim a re-verification
-  that never happened.
+- The bundle version each patch was last verified against, in the headers of `desktop-shell-patch.mjs`, `desktop-window-glass.mjs`, `desktop-menu-locale.mjs` and `desktop-titlebar.mjs` (currently all `0.4.0-alpha.2`). Those are evidence, not pins: the anchors are re-checked against every new tree by the build itself, so the recorded version says which bundle the patch was last inspected against. Rewriting it automatically would claim a re-verification that never happened.
 - The Electron, Node and libvips versions in note 5 of `desktop.nix`. The sharp
   crash was measured on those exact builds; the numbers are what makes the
   note checkable, and a bump here changes none of the measurements.

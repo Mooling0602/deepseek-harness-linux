@@ -27,24 +27,14 @@ const patches = [
     file: 'apps/desktop/scripts/desktop-build-paths.mjs',
     edits: [
       {
-        label: 'supported target set',
-        from: "const SUPPORTED_TARGETS = new Set(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64'])",
-        to: "const SUPPORTED_TARGETS = new Set(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64', 'linux-arm64'])",
-      },
-      {
-        label: 'linux-arm64 target platform',
-        from: "    'linux-x64': { platform: 'linux', arch: 'x64' },\n    'mac-arm64': { platform: 'darwin', arch: 'arm64' },",
-        to: "    'linux-x64': { platform: 'linux', arch: 'x64' },\n    'linux-arm64': { platform: 'linux', arch: 'arm64' },\n    'mac-arm64': { platform: 'darwin', arch: 'arm64' },",
+        label: 'linux-arm64 target record',
+        from: "const TARGETS = /** @type {const} */ ({\n  'linux-x64': { platform: 'linux', arch: 'x64' },",
+        to: "const TARGETS = /** @type {const} */ ({\n  'linux-x64': { platform: 'linux', arch: 'x64' },\n  'linux-arm64': { platform: 'linux', arch: 'arm64' },",
       },
       {
         label: 'unpacked linux output directory',
-        from: "  if (target === 'win-x64' || target === 'linux-x64') {",
-        to: "  if (target === 'win-x64' || target.startsWith('linux-')) {",
-      },
-      {
-        label: 'linux-arm64 unpacked output directory name',
-        from: "    const root = join(artifacts, windows ? 'win-unpacked' : 'linux-unpacked')",
-        to: "    const root = join(artifacts, windows ? 'win-unpacked' : target === 'linux-arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked')",
+        from: "    'win-x64': 'win-unpacked', 'win-arm64': 'win-arm64-unpacked', 'linux-x64': 'linux-unpacked',",
+        to: "    'win-x64': 'win-unpacked', 'win-arm64': 'win-arm64-unpacked', 'linux-x64': 'linux-unpacked', 'linux-arm64': 'linux-arm64-unpacked',",
       },
     ],
   },

@@ -14,14 +14,14 @@
 # The desktop assembly, the Linux shell patches and the notification probe are
 # new here; desktop.nix documents the on-disk layout, the five load-bearing
 # details (each verified against the unmodified upstream application) and the
-# patches (desktop-shell-patch.mjs, desktop-window-glass.mjs and
-# desktop-menu-locale.mjs). desktop-cua-linux.mjs wires the Linux backend into
-# the packaged built-in Computer use plugin, and desktop-runtime-anchor.mjs
-# turns the copied CLI manifest into the packed installation's, so the
-# on-demand official bundles resolve. The Linux backend builds against a
-# writable copy of the RC.4 shared CUA provider with the narrow Linux system
-# permission and capture-preference compatibility patch, and is admitted to
-# the runtime group here.
+# patches (desktop-shell-patch.mjs, desktop-window-glass.mjs,
+# desktop-menu-locale.mjs and desktop-titlebar.mjs). desktop-cua-linux.mjs wires
+# the plugin-driven Linux backend into the packaged web-app bundle, and
+# desktop-runtime-anchor.mjs turns the copied CLI manifest into the packed
+# installation's, so the on-demand official bundles resolve. A writable copy of
+# the shared CUA provider adds Linux permission validation and status UI plus
+# the provider's own cua-linux capture preference row. The Linux provider is
+# admitted to the runtime group here.
 {
   lib
 , callPackage
@@ -55,19 +55,22 @@ let
 
   # Keep the backend pin independent of the DSH source pin so the two projects
   # can be reviewed and updated separately. The packaging expressions under
-  # ../cua-linux assemble the provider and Rust wrapper from this source; the
-  # driver repository's own Nix files target its standalone layout and are not
-  # evaluated here.
+  # ../cua-linux compile the plugin package and build its native helpers from
+  # this source; the provider repository's own Nix definitions are not part of
+  # this Desktop build.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/43b76021eff933e1916476c2f1692a2ebf774f6d";
-    sha256 = "sha256-ejnT0xm7kuGREo2q8YKGCwQ3ksoHID8lzShzX5d6lmo=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/cb84e7f2f78df4f6bbb0f771a9ce9f2d02e46d75";
+    sha256 = "sha256-eBL/6tTcRrxLeaQSP+/FWKEgetzMfJrmQ5WaTh9Fygs=";
   };
-  cuaPermissionPatch = ../../../src/cua-linux-permissions-patch.mjs;
+  cuaUiPatch = ../../../src/cua-linux-ui-patch.mjs;
+  cuaPermissionsPatch = ../../../src/cua-linux-permissions-patch.mjs;
   # The upstream provider is read-only. Copy only its runtime files into a
-  # writable store path, keep its pnpm links and sources anchored in the
-  # original tree, and extend the Linux system permission result, status card
-  # and capture authorization preference. Both the backend and the built-in
-  # ui-cua plugin resolve this copy.
+  # writable store path and keep its pnpm links and sources anchored in the
+  # original tree. The shared provider validates Linux permission observations,
+  # renders the Linux status card and adds the Linux provider's capture
+  # preference row bound to cua-linux, with labels from the provider's exported
+  # locale resources. Both the plugin and the built-in ui-cua client resolve
+  # this copy.
   cuaShared = stdenvNoCC.mkDerivation {
     pname = "dsh-cua-linux-shared";
     inherit version;
@@ -83,7 +86,8 @@ let
       chmod -R u+w "$out/lib"
       ln -s "$src/node_modules" "$out/node_modules"
       ln -s "$src/src" "$out/src"
-      ${nodejs_24}/bin/node ${cuaPermissionPatch} "$out" ${cuaLinuxSrc}/src/cua-linux/locale
+      ${nodejs_24}/bin/node ${cuaPermissionsPatch} "$out"
+      ${nodejs_24}/bin/node ${cuaUiPatch} "$out" ${cuaLinuxSrc}/src/cua-linux/locale
       runHook postInstall
     '';
   };
@@ -100,6 +104,7 @@ let
       ../../../src/desktop-cua-linux.mjs
       ../../../src/cua-linux-patch.mjs
       ../../../src/cua-linux-permissions-patch.mjs
+      ../../../src/cua-linux-ui-patch.mjs
     ];
   };
 
@@ -200,6 +205,9 @@ let
     "dsh-agent"
     "dsh-app-boot"
     "dsh-client-connection"
+    # DSH 0.4.0-alpha.2 added this to apps/desktop-host's dependencies.
+    # The Host loads it by bare name, so the runtime needs the same link.
+    "dsh-credentials-local"
     "dsh-deepseek-account"
     "dsh-home-paths"
     "dsh-host-webserver"
@@ -360,11 +368,11 @@ callPackage ./desktop.nix {
   # the build when an upstream bump changes something these lists assume, which
   # is what makes an unattended version bump safe to trust. The shell-patch
   # script likewise fails the build when the bundle no longer matches the
-  # anchors its Linux patches were written against, the window-glass script does
-  # the same for its two, and the menu-locale script for its three. The identity
-  # script fails it when the desktop identity no longer matches the window
-  # Electron will report. The Inspector guard reads the Worker spawn site back
-  # out of the shipped runtime and probes it under this build's Electron (see
+  # anchors its Linux patches were written against, and the window-glass,
+  # menu-locale and titlebar scripts do the same for theirs. The identity script
+  # fails it when the desktop identity no longer matches the window Electron
+  # will report. The Inspector guard reads the Worker spawn site back out of the
+  # shipped runtime and probes it under this build's Electron (see
   # deepseek-harness-git's installPhase patch): failing developer mode is not
   # something a version bump would ever surface on its own. The anchor script
   # fails it when the bundled installation stops offering the on-demand official
@@ -375,6 +383,7 @@ callPackage ./desktop.nix {
   shellPatchScript = ../../../src/desktop-shell-patch.mjs;
   windowGlassScript = ../../../src/desktop-window-glass.mjs;
   menuLocaleScript = ../../../src/desktop-menu-locale.mjs;
+  titlebarScript = ../../../src/desktop-titlebar.mjs;
   identityScript = ./scripts/desktop-identity.mjs;
   inspectorWorkerScript = ./scripts/desktop-inspector-worker.mjs;
   pnpmEntryScript = ./scripts/desktop-runtime-pnpm.mjs;

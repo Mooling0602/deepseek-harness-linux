@@ -8,7 +8,7 @@ Unlike [the npm package](../npm) (npm tarball), this package
 tracks the `dsh-v*` tags, so it can ship pre-releases that never reach npm
 (e.g. `0.1.2-alpha.1`).
 
-Current version: 0.3.0-rc.4.
+Current version: 0.4.0-alpha.2.
 
 The build mirrors the upstream release workflow: `importPnpmLock` turns the
 vendored `pnpm-lock.yaml` into a per-package tarball cache that the pinned pnpm
@@ -83,6 +83,7 @@ the pinned pnpm when upstream bumps `packageManager`, and syncs
 It also updates the `Current version:` line in
 [`../desktop`](../desktop), which restates
 this package's version. That package's version *evidence* — the bundle each
-anchor in `desktop-shell-patch.mjs` / `desktop-window-glass.mjs` was last
-verified against, and the Electron/Node/libvips versions its sharp note was
-measured on — is left untouched on purpose; see its README.
+anchor in `desktop-shell-patch.mjs`, `desktop-window-glass.mjs`,
+`desktop-menu-locale.mjs` and `desktop-titlebar.mjs` was last verified against,
+and the Electron/Node/libvips versions its sharp note was measured on — is left
+untouched on purpose; see its README.

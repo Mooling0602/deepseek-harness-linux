@@ -17,9 +17,9 @@
 #      anchor each and fail the build if the source layout moves.
 #
 #   2. The Linux patches themselves: desktop-shell-patch.mjs,
-#      desktop-window-glass.mjs and desktop-menu-locale.mjs (see their headers
-#      for what each one restores), plus the Computer Use bundle wired by
-#      cua-linux.mjs.
+#      desktop-window-glass.mjs, desktop-menu-locale.mjs and
+#      desktop-titlebar.mjs (see their headers for what each one restores),
+#      plus the Computer Use bundle wired by cua-linux.mjs.
 #
 #   3. The pinned upstream packaging scripts are widened from linux-x64 to
 #      linux-arm64 as well by linux-target-patch.mjs. On arm64 that patch also
@@ -190,6 +190,7 @@ echo "build-app: applying Linux shell patches"
 node "$root/src/desktop-shell-patch.mjs" "$app/lib/main.js"
 node "$root/src/desktop-window-glass.mjs" "$app/lib/main.js"
 node "$root/src/desktop-menu-locale.mjs" "$app/lib/main.js"
+node "$root/src/desktop-titlebar.mjs" "$app/lib/preload-app.cjs" "$app/lib/preload-welcome.cjs"
 
 if [ "${DSH_PACKAGE_CUA:-1}" = "1" ]; then
   echo "build-app: wiring the Linux Computer Use backend"

@@ -11,6 +11,7 @@ import {
   applyCuaLinuxComposition, assertLinuxCuaRows, pluginName, sharedName, webAppName,
 } from './cua-linux-patch.mjs'
 import { assertCuaLinuxPermissions } from './cua-linux-permissions-patch.mjs'
+import { assertCuaLinuxUi, cuaLinuxLanguages } from './cua-linux-ui-patch.mjs'
 
 const [cli, backend, target] = process.argv.slice(2)
 if (cli === undefined || backend === undefined || target === undefined) {
@@ -48,14 +49,15 @@ for (const name of readdirSync(original)) {
 }
 
 // Keep pnpm's dependency links available inside the writable package copy,
-// replacing only the shared CUA provider with the Nix-built Linux-compatible
-// copy and adding the Linux backend.
+// replacing only the shared CUA provider with the Nix-built copy that carries
+// the Linux preference row and adding the packaged Linux provider.
 linkExcept(originalModules, webAppModules, ['@mooling0602', '@deepseek-ai'])
 linkExcept(join(originalModules, '@deepseek-ai'), join(webAppModules, '@deepseek-ai'), ['dsh-cua'])
 const originalShared = realpathSync(join(originalModules, sharedName))
 const shared = realpathSync(join(backend, 'node_modules', sharedName))
 assert.notEqual(shared, originalShared, 'desktop: Linux backend still links the unpatched shared CUA provider')
-assertCuaLinuxPermissions(shared, join(backend, 'locale'))
+assertCuaLinuxPermissions(shared)
+assertCuaLinuxUi(shared, join(backend, 'locale'))
 symlinkSync(shared, join(webAppModules, sharedName))
 const backendLink = join(webAppModules, pluginName)
 mkdirSync(dirname(backendLink), { recursive: true })
@@ -96,7 +98,10 @@ const providerInfo = boot.readPluginMeta(sharedName, pathToFileURL(join(webApp, 
 assert.equal(providerInfo.error, undefined)
 const meta = boot.readPluginMeta(pluginName, pathToFileURL(join(webApp, 'package.json')).href)
 assert.equal(meta.error, undefined)
-assert.equal(meta.title.zh, 'Linux 自动电脑操作后端')
-assert.equal(meta.description.zh, '为自动电脑操作服务提供 Linux 原生应用与窗口对象。')
+for (const locale of cuaLinuxLanguages) {
+  const resource = json(join(backend, 'locale', `${locale}.json`))
+  assert.equal(meta.title[locale], resource.meta.title, `desktop: ${locale} plugin title does not match its locale`)
+  assert.equal(meta.description[locale], resource.meta.description, `desktop: ${locale} plugin description does not match its locale`)
+}
 rmSync(home, { recursive: true, force: true })
 console.log(`desktop: ${pluginName} ${plugin.version} wired into ${webAppName} ${webAppManifest.version}`)

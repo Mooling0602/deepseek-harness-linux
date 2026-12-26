@@ -31,8 +31,8 @@ esac
 stage=$work/rpm/stage
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"
 
-# RPM versions cannot contain '-': 0.3.0-rc.4 becomes Version 0.3.0 with the
-# pre-release suffix in Release, which sorts below the final 0.3.0 package.
+# RPM versions cannot contain '-': 0.4.0-alpha.2 becomes Version 0.4.0 with the
+# pre-release suffix in Release, which sorts below the final 0.4.0 package.
 rpm_version=${version%%-*}
 if [ "$rpm_version" = "$version" ]; then
   rpm_release=1
@@ -85,13 +85,8 @@ Requires: libXrandr
 Requires: libXfixes
 Requires: pango
 Requires: cairo
-Requires: python3
-Requires: libxkbcommon-utils
 Requires: fontconfig
-Requires: grim
-Requires: sway
 Requires: dbus-daemon
-Requires: at-spi2-core
 Requires: gstreamer1
 Requires: gstreamer1-plugins-base
 Requires: gstreamer1-plugins-good

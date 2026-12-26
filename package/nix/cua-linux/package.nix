@@ -13,12 +13,16 @@ let
   driver = callPackage ./driver.nix { inherit cuaLinuxSrc; };
   typescript = callPackage ./typescript.nix { };
   settingsPatch = ../../../src/cua-linux-settings-patch.mjs;
-  modules = [ "index" "guidance" "skill" "linux-bridge" "linux-interface" "native-runtime" ];
-  # Peer dependencies are supplied by the shared CUA provider's pnpm tree. Link
-  # them into this package as a normal installation would: Node resolves peers
-  # from the package's real store path, and the upstream install check also
-  # verifies every installed Host peer against the declared version.
-  peerDependencies = lib.attrNames manifest.peerDependencies;
+  sharedName = "@deepseek-ai/dsh-cua";
+  # The plugin imports the shared CUA package and its other direct dependencies
+  # or Host peers. The provider copy is the writable Linux runtime image, whose
+  # node_modules link is anchored in the upstream workspace and contains those
+  # packages at the versions the provider declares. Link them into this package
+  # as a normal installation would, so bare imports resolve from its real store
+  # path. The shared CUA package itself is linked once, directly.
+  directNames = lib.unique (lib.filter (name: name != sharedName) (
+    lib.attrNames (manifest.dependencies or {}) ++ lib.attrNames (manifest.peerDependencies or {})
+  ));
 in
 stdenvNoCC.mkDerivation {
   pname = "dsh-cua-linux";
@@ -31,28 +35,29 @@ stdenvNoCC.mkDerivation {
     mkdir -p node_modules/@deepseek-ai
     cp ${source}/package.json package.json
     cp ${source}/tsconfig.json tsconfig.json
-    for file in index.ts guidance.ts skill.ts linux-bridge.ts linux-interface.ts native-runtime.ts node-shims.d.ts; do
-      cp ${source}/$file $file
-    done
-    chmod u+w index.ts native-runtime.ts
-    ${lib.getExe nodejs_24} ${settingsPatch} --source .
+    cp -r ${source}/src src
+    chmod -R u+w src
+    ${lib.getExe nodejs_24} ${settingsPatch} --source src
     ln -s ${provider} node_modules/@deepseek-ai/dsh-cua
-    ln -s ${provider}/node_modules/@deepseek-ai/schemastery node_modules/@deepseek-ai/schemastery
-    tsc --project tsconfig.json
-    for module in ${lib.concatStringsSep " " modules}; do
-      test -f "dist/$module.js"
+    for name in ${lib.concatStringsSep " " directNames}; do
+      mkdir -p "node_modules/$(dirname "$name")"
+      ln -s "${provider}/node_modules/$name" "node_modules/$name"
+      test -f "node_modules/$name/package.json"
     done
+    tsc --project tsconfig.json
+    test -f lib/index.js
+    test -f lib/types/index.d.ts
     runHook postBuild
   '';
   installPhase = ''
     runHook preInstall
-    mkdir -p "$out/node_modules/@deepseek-ai" "$out/bin" "$out/dist"
-    cp ${source}/package.json "$out/package.json"
-    cp -r dist/. "$out/dist/"
+    mkdir -p "$out/node_modules/@deepseek-ai" "$out/bin"
+    cp package.json "$out/package.json"
+    cp -r lib "$out/lib"
     cp -r ${source}/locale "$out/locale"
+    cp -r src "$out/src"
     ln -s ${provider} "$out/node_modules/@deepseek-ai/dsh-cua"
-    ln -s ${provider}/node_modules/@deepseek-ai/schemastery "$out/node_modules/@deepseek-ai/schemastery"
-    for name in ${lib.concatStringsSep " " peerDependencies}; do
+    for name in ${lib.concatStringsSep " " directNames}; do
       mkdir -p "$out/node_modules/$(dirname "$name")"
       ln -s "${provider}/node_modules/$name" "$out/node_modules/$name"
       test -f "$out/node_modules/$name/package.json"

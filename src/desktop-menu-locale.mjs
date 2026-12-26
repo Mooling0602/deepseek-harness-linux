@@ -5,8 +5,9 @@
  * The shell keeps a two-language message table (`en` and `zh`) and drives its
  * own menu items from `currentDesktopLocale().messages`: the application menu,
  * the About/Check-updates entries, the tray menu and the quit dialog all follow
- * the locale. Three places do not, and on Linux all three end up in English
- * even when the locale resolves to zh-CN:
+ * the locale. Upstream 0.4 also labels the Linux application menu's quit item.
+ * Two places do not follow the locale, and on Linux both end up in English even
+ * when the locale resolves to zh-CN:
  *
  *   1. The standard Edit menu. Non-darwin builds ask Electron for
  *      `{ role: "editMenu" }` and let it fill in Undo/Redo/Cut/Copy/Paste/
@@ -20,10 +21,6 @@
  *      labels, but only under `process.platform === "win32"`. Linux falls
  *      through to the bare roles and shows Undo/Redo/Cut/Copy/Paste/Select All
  *      in English.
- *
- *   3. The application menu's quit item. It carries an explicit label on
- *      macOS and Windows; on Linux the label is omitted, so the bare
- *      `{ role: "quit" }` renders as "Quit" whatever the locale.
  *
  * Each replacement spells the items out with an explicit `label` taken from
  * `currentDesktopLocale().messages` while keeping the native `role`, so
@@ -46,7 +43,7 @@
  * it verbatim.
  *
  * Each patch replaces one exact anchor verified to occur exactly once in the
- * 0.2.2-rc.2 bundle. When an upstream bump localizes the menus itself, or
+ * 0.4.0-alpha.2 bundle. When an upstream bump localizes the menus itself, or
  * moves the code, the count check fails this build and names the patch instead
  * of shipping a silently half-localized shell. The rewritten bundle is
  * syntax-checked as an ES module before the script exits.
@@ -123,14 +120,6 @@ const patches = [
       + "\t\t\t\t// English role labels. macOS localizes native menu items through AppKit itself, so\n"
       + "\t\t\t\t// it keeps the bare roles rather than a hand-written label.\n"
       + "\t\t\t\t...process.platform !== \"darwin\" && item.role !== void 0 && item.role in messages ? { label: messages[item.role] } : {},",
-  },
-  {
-    name: "localize-quit-item-linux",
-    why: "give the Linux application menu's quit item an explicit label instead of Electron's English \"Quit\"",
-    anchor:
-      "...darwin ? { label: currentDesktopLocale().messages.quitApplication } : process.platform === \"win32\" ? { label: currentDesktopLocale().messages.exitApplication } : {}",
-    replacement:
-      "...darwin ? { label: currentDesktopLocale().messages.quitApplication } : process.platform === \"win32\" ? { label: currentDesktopLocale().messages.exitApplication } : { label: currentDesktopLocale().messages.quitApplication }",
   },
 ]
 

@@ -16,11 +16,18 @@
  *   2. The document rule. The bundle serves its own index.html from
  *      serveWebDocument(), which already injects the __DSH_BOOT_READY__ script
  *      into <head>; the same injection carries the style sheet in glassCss
- *      below. Three of its rules clear a surface that paints an opaque
- *      background of its own and would otherwise cover the backdrop entirely:
- *      the document, the sidebar column together with the
- *      --dsw-specific-sidebar-fill token its inner surface consumes, and the
- *      conversation root. The frame element instead keeps a translucent tint of
+ *      below. Its rules clear every surface that paints an opaque background
+ *      of its own and would otherwise cover the backdrop entirely: the
+ *      document, the sidebar column together with the
+ *      --dsw-specific-sidebar-fill token its inner surface consumes, the
+ *      conversation root, and the 0.4 AppFrame's centre and bottom columns
+ *      plus the titlebar strip the Linux caption paints through .frame::before.
+ *      Those last three are the regression this file now repairs: the 0.4
+ *      AppFrame paints its bottom row in every variant and gives the Linux
+ *      caption variant an opaque centre column and titlebar strip as well.
+ *      On macOS the centre column deliberately keeps that opaque fill, so the
+ *      previous Linux rules never had to clear it. The frame element instead
+ *      keeps a translucent tint of
  *      var(--dsw-alias-bg-base), because a fully cleared frame leaves text
  *      illegible over a busy wallpaper. That is the Linux form of the rules the
  *      packaged Web UI ships for darwin, and it is what makes this patch
@@ -57,23 +64,25 @@
  *      masked element's own coordinates, so the fade stays pinned under the
  *      overlay while the content moves. The mask covers the whole element, so
  *      only the band fades and everything beyond it stays untouched. The two
- *      plugin page headers come first: the market head's content boxes are
- *      masked below the head's own bottom edge, and the plugin bar's around the
- *      bar's compact height, because that is the band it actually paints - its
- *      head clips to --plugin-header-paint-height, so the boundary sits there
- *      rather than at the bar box's full height. The expanded think row's
- *      disclosure header works the same way once it sticks: the header and the
- *      prose are siblings, so the prose is masked against the header's bottom
- *      edge, faded over a longer 48px band below it so the transition is visible
- *      under a header this short. No DOM is reparented, so each component's own
- *      scrolling layout keeps working.
+ *      plugin page headers come first: the market head masks content behind its
+ *      own lower edge, and the plugin page bar fades list content below its
+ *      compact header height (--plugin-header-compact-height, 52px in 0.4), so
+ *      the boundary sits at the painted head rather than at the bar box with
+ *      its padding. Both use a short 20px band so content just emerging from
+ *      under the bar is only briefly dimmed. The
+ *      expanded think row's disclosure header works the same way once it
+ *      sticks: the header and the prose are siblings, so the prose is masked
+ *      against the header's bottom edge, faded over a longer 32px band below it
+ *      so the transition is visible under a header this short without washing
+ *      out the first two lines of prose. No DOM is reparented, so each
+ *      component's own scrolling layout keeps working.
  *
  *      The composer seat masks the same way: the transcript's message column is
  *      a sibling of the seat, so it is masked against the seat's top edge - the
- *      prose fades out over 48px above the composer and is hidden underneath it,
- *      which is what the seat's own solid gradient used to do. That boundary
- *      follows the composer's height rather than the scroll, so the script also
- *      re-measures it through a ResizeObserver.
+ *      prose fades out over 36px above the composer and is hidden underneath it,
+ *      the same length as the seat's own 36px solid gradient upstream. That
+ *      boundary follows the composer's height rather than the scroll, so the
+ *      script also re-measures it through a ResizeObserver.
  *
  *      prefers-reduced-transparency: reduce hands upstream's solid fills back
  *      along with the rest of the fallback and drops the masks, so the reduced
@@ -104,7 +113,7 @@
  * they scope the window-drag regions, the menu backing element and the title
  * bar adjustments, and none of that changes here.
  *
- * Anchors are exact substrings checked to occur exactly once in the 0.2.2-rc.2
+ * Anchors are exact substrings checked to occur exactly once in the 0.4.0-alpha.2
  * bundle. An upstream bump that moves one fails the build naming the patch,
  * instead of shipping a half-glazed window.
  */
@@ -129,10 +138,21 @@ function countOccurrences(text, needle) {
 }
 
 // Single quotes around the attribute values keep every rule a plain
-// double-quoted JS string, so the pieces below need no escaping.
+// double-quoted JS string, so the pieces below need no escaping. The frame is
+// the div the root slot renders; the column classes are CSS-module locals whose
+// names survive as substrings in the hashed class.
+const frame = "html[data-platform='linux'] #root > [data-slot=root] > div"
 const glassCss = [
   "html[data-platform='linux'],html[data-platform='linux'] body{background:transparent}",
-  "html[data-platform='linux'] #root > [data-slot=root] > div{background:color-mix(in srgb,var(--dsw-alias-bg-base) 72%,transparent)}",
+  `${frame}{background:color-mix(in srgb,var(--dsw-alias-bg-base) 72%,transparent)}`,
+  // 0.4's AppFrame gives the Linux caption variant three more full-area fills
+  // above the tinted frame: the titlebar strip, the centre column (where the
+  // conversation and page roots live) and the bottom row. The centre column is
+  // the big one that used to cover everything except the sidebar; the strip
+  // remains relevant while the caption is shown (non-tiling or show override).
+  // Clearing them lets the frame's translucent tint show the compositor blur.
+  `${frame}::before{background:transparent}`,
+  `${frame} > [class*='centerCol'],${frame} > [class*='bottomRow']{background:transparent}`,
   "html[data-platform='linux'] [class*='sidebarCol']{background:transparent;--dsw-specific-sidebar-fill:transparent}",
   "html[data-platform='linux'] [data-slot='main.conversation'] > div{background:transparent}",
   // The composer seat hides the transcript scrolling under the input card with a
@@ -163,7 +183,11 @@ const glassCss = [
   // black -> transparent where it is hidden below it (the composer).
   "html[data-platform='linux'] [data-dsh-glass-fade]{mask-image:linear-gradient(to bottom,rgba(0,0,0,0) var(--dsh-glass-stop0),#000 var(--dsh-glass-stop1))}",
   "html[data-platform='linux'] [data-dsh-glass-fade='bottom']{mask-image:linear-gradient(to bottom,#000 var(--dsh-glass-stop0),rgba(0,0,0,0) var(--dsh-glass-stop1))}",
-  "@media (prefers-reduced-transparency:reduce){html[data-platform='linux'] #root > [data-slot=root] > div{background:var(--dsw-alias-bg-base)}}",
+  `@media (prefers-reduced-transparency:reduce){${frame}{background:var(--dsw-alias-bg-base)}}`,
+  // Restore the 0.4 fills cleared above on the same path, so reduced
+  // transparency returns the caption's titlebar strip and rows to upstream.
+  `@media (prefers-reduced-transparency:reduce){${frame}::before{background:var(--dsw-specific-sidebar-fill)}}`,
+  `@media (prefers-reduced-transparency:reduce){${frame} > [class*='centerCol'],${frame} > [class*='bottomRow']{background:var(--dsw-alias-bg-base)}}`,
   // With the frame opaque again the overlays take upstream's own solid fills and
   // the masks are dropped, so the reduce path matches upstream exactly.
   "@media (prefers-reduced-transparency:reduce){html[data-platform='linux'] [data-phase='active'] [class*='composerSeat'],html[data-platform='linux'] [data-content-phase='active'] [class*='composerSeat']{background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-bg-base) 0%,transparent) 0px,var(--dsw-alias-bg-base) 36px)}}",
@@ -187,8 +211,13 @@ const glassFadeScript = `
 ;(() => {
   if (globalThis.__dshDesktopGlassFade) return
   globalThis.__dshDesktopGlassFade = true
-  const PAGE_FADE = 28
-  const BODY_FADE = 48
+  // Keep each band close to the overlay it belongs to. A long gradient dims
+  // content that has already scrolled clear of the pinned header, which reads
+  // as unexpected fading in otherwise untouched rows. The composer band matches
+  // the 36px gradient the now-cleared seat used to paint.
+  const PAGE_FADE = 20
+  const THINK_FADE = 32
+  const COMPOSER_FADE = 36
   const OVERLAY = '[class*="stickyHead"],[class*="pageBar"]'
   const REASONING = '[data-expanded] [data-open] [data-disclosure-header]'
   const COMPOSER = '[class*="composerSeat"]'
@@ -282,7 +311,7 @@ const glassFadeScript = `
       const boundary = scroller.getBoundingClientRect().top + hr.height
       for (const child of root.children) {
         if (child === header) continue
-        mask(child, boundary, BODY_FADE, 'below', keep)
+        mask(child, boundary, THINK_FADE, 'below', keep)
       }
     }
   }
@@ -295,7 +324,7 @@ const glassFadeScript = `
       const boundary = seat.getBoundingClientRect().top
       for (const flow of body.querySelectorAll(FLOW)) {
         watch(flow)
-        mask(flow, boundary, BODY_FADE, 'bottom', keep)
+        mask(flow, boundary, COMPOSER_FADE, 'bottom', keep)
       }
     }
   }

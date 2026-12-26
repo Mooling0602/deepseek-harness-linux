@@ -5,11 +5,7 @@
 , nodejs_24
 , gst_all_1
 , pipewire
-, grim
-, libxkbcommon
-, xkeyboard-config
 , dbus
-, sway
 , at-spi2-core
 , librsvg
 , fontconfig
@@ -34,11 +30,9 @@ let
   };
   binPath = lib.makeBinPath [
     (lib.getBin gst_all_1.gstreamer)
-    grim
-    (lib.getBin libxkbcommon)
     dbus
-    sway
     fontconfig
+    at-spi2-core
   ];
 in
 rustPlatform.buildRustPackage rec {
@@ -71,11 +65,7 @@ rustPlatform.buildRustPackage rec {
     for program in dsh-cua-atspi dsh-cua-ui; do
       makeWrapper "$out/libexec/dsh-cua/$program" "$out/bin/$program" \
         --prefix PATH : "${binPath}" \
-        --set DSH_CUA_ATSPI_DATA "${at-spi2-core}/share" \
-        --set DSH_CUA_ATSPI_SERVICES "${at-spi2-core}/share/dbus-1/accessibility-services" \
         --set DSH_CUA_RSVG_CONVERT "${lib.getExe' librsvg "rsvg-convert"}" \
-        --set DSH_CUA_XKBCLI "${lib.getExe' libxkbcommon "xkbcli"}" \
-        --set XKB_CONFIG_ROOT "${xkeyboard-config}/share/X11/xkb" \
         --set GST_PLUGIN_PATH_1_0 "" \
         --set GST_PLUGIN_PATH "" \
         --set GST_PLUGIN_SYSTEM_PATH_1_0 "${lib.makeSearchPath "lib/gstreamer-1.0" (map lib.getLib plugins)}" \

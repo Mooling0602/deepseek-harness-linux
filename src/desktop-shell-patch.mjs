@@ -3,28 +3,13 @@
  * Apply the Desktop shell patches to the bundled main process.
  *
  * The desktop package assembles the unmodified upstream build; it does not
- * re-run TypeScript or tsdown. Four Linux behaviours upstream gates on
- * win32 (or does not expose at all) are therefore patched into the shipped
- * bundle, `resources/app/lib/main.js`, at install time. The upstream sources
- * are never touched, and the bundle is the only file rewritten.
+ * re-run TypeScript or tsdown. Two Linux behaviours upstream does not expose
+ * are patched into the shipped bundle, `resources/app/lib/main.js`, at install
+ * time. The upstream sources are never touched, and the bundle is the only
+ * file rewritten. Upstream 0.4 already provides the Linux tray and its close
+ * handling, so this script leaves those behaviours alone.
  *
- *   1. Tray icon on Linux. Upstream creates DesktopTray on Windows only and
- *      points it at the multi-size ICO `resources/tray.ico`. Linux gets the
- *      same tray (click reopens the window, context menu offers Open/Quit),
- *      fed with the PNG application icon: nativeImage decodes PNG and JPEG
- *      only (https://www.electronjs.org/docs/latest/api/native-image), so the
- *      ICO cannot load there. The Linux tray registers over
- *      StatusNotifierItem like every Electron tray on Linux
- *      (https://www.electronjs.org/docs/latest/api/tray), so no extra library
- *      is involved -- Electron implements the protocol itself.
- *
- *   2. Background-close notice on Linux. Upstream shows the one-time "you can
- *      reopen the window from the system tray" confirmation on Windows only.
- *      Closing the window on Linux already hides it (the page and Host keep
- *      running) and with patch 1 the tray is the way back, so the notice now
- *      describes the Linux behaviour exactly and is enabled there too.
- *
- *   3. Menu bar hidden by default. Linux shows the application menu as a menu
+ *   1. Menu bar hidden by default. Linux shows the application menu as a menu
  *      bar in every BrowserWindow. DSH_DESKTOP_HIDE_MENUBAR=1 (the default)
  *      hides it via setMenuBarVisibility -- which keeps the application menu
  *      and its accelerators (Edit menu, F12 dev tools) alive -- and =0 shows
@@ -34,7 +19,7 @@
  *      after every application-menu rebuild, because replacing the menu is the
  *      one operation that can restore the bar's default visibility.
  *
- *   4. Graceful shutdown on SIGINT/SIGTERM, and a Host process group of its
+ *   2. Graceful shutdown on SIGINT/SIGTERM, and a Host process group of its
  *      own. Adapted from Moraxyc/deepseek-harness.nix
  *      (desktop-signal-shutdown.patch, commit c9999f4): without a handler the
  *      process dies on the signal mid-run -- no quit path, no Host teardown --
@@ -46,7 +31,7 @@
  *      terminal signals through graceful shutdown and isolates the Host.
  *
  * Each patch replaces one exact anchor that was verified to occur exactly once
- * in the 0.2.3-alpha.3 bundle. When an upstream bump moves the code, the count
+ * in the 0.4.0-alpha.2 bundle. When an upstream bump moves the code, the count
  * check fails this build and names the patch, instead of shipping a silently
  * half-patched shell. The rewritten bundle is syntax-checked as an ES module
  * before the script exits.
@@ -73,34 +58,9 @@ function countOccurrences(text, needle) {
 
 const patches = [
   {
-    name: "tray-icon-linux",
-    why: "create the tray on Linux as well, and feed it the PNG icon (nativeImage reads PNG and JPEG only)",
-    anchor:
-      "\tconst trayIconPath = development ? join(app.getAppPath(), \"resources\", \"tray-windows.ico\") : join(process.resourcesPath, \"tray.ico\");\n"
-      + "\tif (process.platform === \"win32\") try {",
-    replacement:
-      "\t// [dsh-desktop] Tray on Linux as well, over StatusNotifierItem like every Electron tray there.\n"
-      + "\t// nativeImage decodes PNG and JPEG only, so the Windows multi-size ICO cannot feed the icon;\n"
-      + "\t// use the PNG application icon, which the packaged layout places at resources/icon.png\n"
-      + "\t// (the same file applicationIconPath above hands to the About panel).\n"
-      + "\tconst trayIconPath = process.platform === \"linux\"\n"
-      + "\t\t? development ? join(app.getAppPath(), \"resources\", \"icon.png\") : join(process.resourcesPath, \"icon.png\")\n"
-      + "\t\t: development ? join(app.getAppPath(), \"resources\", \"tray-windows.ico\") : join(process.resourcesPath, \"tray.ico\");\n"
-      + "\tif (process.platform === \"win32\" || process.platform === \"linux\") try {",
-  },
-  {
-    name: "background-close-notice-linux",
-    why: "show the one-time background-close notice on Linux too, where closing hides the window to the tray",
-    anchor: "\tconst backgroundNotice = process.platform === \"win32\" ? new DesktopBackgroundNotice({",
-    replacement:
-      "\t// [dsh-desktop] On Linux too: closing hides the window to the tray (patch above), so the\n"
-      + "\t// one-time notice -- \"You can reopen the window from the system tray\" -- now describes it.\n"
-      + "\tconst backgroundNotice = process.platform === \"win32\" || process.platform === \"linux\" ? new DesktopBackgroundNotice({",
-  },
-  {
     name: "hide-menubar-registration",
     why: "register the DSH_DESKTOP_HIDE_MENUBAR hook at module load, before any window exists",
-    anchor: "if (claimDesktopSingleInstance(app, () => {",
+    anchor: "if (claimDesktopSingleInstance(app, (data) => {",
     replacement:
       "// [dsh-desktop] DSH_DESKTOP_HIDE_MENUBAR=1 (the default) hides the window menu bar without\n"
       + "// removing the application menu, so its accelerators (Edit menu, F12 dev tools) stay live;\n"
@@ -110,7 +70,7 @@ const patches = [
       + "app.on(\"browser-window-created\", (_event, window) => {\n"
       + "\tif (process.platform !== \"darwin\") window.setMenuBarVisibility(process.env.DSH_DESKTOP_HIDE_MENUBAR === \"0\");\n"
       + "});\n"
-      + "if (claimDesktopSingleInstance(app, () => {",
+      + "if (claimDesktopSingleInstance(app, (data) => {",
   },
   {
     name: "hide-menubar-on-menu-rebuild",
@@ -145,9 +105,9 @@ const patches = [
   {
     name: "signal-shutdown-startup-guard",
     why: "do not start main() when a signal already began shutdown during startup",
-    anchor: "})) app.whenReady().then(main).catch(async (error) => {",
+    anchor: "app.whenReady().then(main).catch(async (error) => {",
     replacement:
-      "})) app.whenReady().then(async () => {\n"
+      "app.whenReady().then(async () => {\n"
       + "\tif (!shuttingDown) await main();\n"
       + "}).catch(async (error) => {",
   },

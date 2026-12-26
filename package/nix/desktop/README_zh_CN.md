@@ -8,7 +8,7 @@
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
 本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.3.0-rc.4（跟随 [`deepseek-harness-git`](../git)）。
+当前版本：0.4.0-alpha.2（跟随 [`deepseek-harness-git`](../git)）。
 
 ## 这是什么
 
@@ -18,53 +18,37 @@
 `resolveDesktopBuildTarget` 会拒绝其他目标，且周边脚本会下载 Windows/macOS
 专用的签名与安装器工具。应用自身的运行时代码并不含 Linux 无法满足的平台假设。
 
-因此本包**只重做装配这一步**。它取用 `deepseek-harness-git` 已经构建好的应用（与上游构建产出的 `lib/`、`renderer/` 及 workspace 包同一份），配上 nixpkgs 的 Electron，写出 `app.getAppPath()`/`process.resourcesPath` 期望的资源目录树。上游源码文件完全不动、也不重新编译。除桌面版专用的自动电脑操作后端及内置插件接入外，安装阶段还给打包后的主进程 `resources/app/lib/main.js` 打上几处 Linux 补丁（脚本位于仓库的 [`src/`](../../../src) 目录）：四处 shell 行为由 `desktop-shell-patch.mjs` 应用，两处窗口毛玻璃由 `desktop-window-glass.mjs` 应用，三处菜单本地化由 `desktop-menu-locale.mjs` 应用（见下文）。
+因此本包**只重做装配这一步**。它取用 `deepseek-harness-git` 已经构建好的应用（与上游构建产出的 `lib/`、`renderer/` 及 workspace 包同一份），配上 nixpkgs 的 Electron，写出 `app.getAppPath()`/`process.resourcesPath` 期望的资源目录树。上游源码文件完全不动、也不重新编译。除桌面版专用的自动电脑操作后端及内置插件接入外，安装阶段还会给打包后的桌面外壳打上几处 Linux 补丁（脚本位于仓库的 [`src/`](../../../src) 目录）：主进程 `resources/app/lib/main.js` 上的五处 shell 锚点由 `desktop-shell-patch.mjs` 应用，两处窗口毛玻璃由 `desktop-window-glass.mjs` 应用，两处菜单本地化由 `desktop-menu-locale.mjs` 应用；两个 preload 各由 `desktop-titlebar.mjs` 应用一处标题栏锚点（见下文）。
 
 产物行为与官方桌面版一致：启动本地 dsh 服务、打开桌面窗口，并从
 `resources/runtime/` 读取同一套 skill、pnpm 与 primary-runtime 负载。
 
 ## Linux 自动电脑操作（实验性）
 
-内置的「自动电脑操作」插件在 Windows 后端之后包含 [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux)。仅桌面版包含此组件，不会修改两个 CLI 包、写入个人配置或替你启用插件。本包不会替你启用：请打开“插件”→“内置插件设置”，启用“自动电脑操作”（配置档开关为 `ui-cua.enabled`）。
+内置的「自动电脑操作」插件在 Windows 后端之后包含外部 [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) 提供方。仅桌面版安装此提供方，不会修改两个 CLI 包或你的配置。本包不会替你启用：请打开“插件”→“内置插件设置”，启用“自动电脑操作”（配置档开关为 `ui-cua.enabled`）。
 
-Linux 后端以自包含的 RC.4 provider 构建，通过官方 `installCua` 注册，沿用逐应用授权和 `cua_run_code`（PTC 预设中为原始 `cua` 工具）。每次 `getApp` 和 `launchApp` 都必须显式指定 `mode`（`current` 或 `virtual`）与 `interaction`（`at-spi` 或 `visual`）：程序中使用 `cua.getApp(selector, { mode, interaction })`，原始调用传入 `params.mode` 和 `params.interaction`。当前桌面的 `at-spi` 通过 AT-SPI 发现并操作可访问应用，可读取已授权窗口及其无障碍树、调用控件动作和编辑文本；截图使用只选取窗口的 XDG ScreenCast portal 选择器。当前桌面的 `visual` 是有明确边界的 best-effort 路径：它按标题或应用 ID 匹配新出现的窗口，另行请求用户选择一个 portal 显示器串流作为输出画面观察，不核验应用归属或精确焦点；从桌面条目解析的授权卡片图标仅用于展示，从不证明归属。该显示器选择默认仅在对应驱动连接内有效。启用 `saveScreenCaptureAuthorization`（默认关闭，界面显示为**保存屏幕捕获授权**）后，驱动会请求 Portal 持久保存选择，并只把 Portal 返回的不透明恢复令牌存入私有状态文件，供后续新建的驱动连接提交。私有跨进程锁会把令牌恢复与替换串行化到 Portal 的 Start 响应，并在校验串流之前保存替换令牌；等待计入截图时限，锁或状态目录不可用时截图会失败。Linux 权限页补丁会将该 provider 设置作为「偏好设置」中的开关展示，并写回 `cua-linux` 配置条目。关闭该选项后不再使用令牌，并在下次 helper 启动时尝试删除本地副本，但不会撤销 Portal 自己的授权；存储不可访问或其他进程持锁时可能删除失败。在虚拟屏上，当两种交互都能唯一对应同一运行进程时，`app.setInteraction(...)` 或原始 `setInteraction` 可原地切换，不另起进程、不改变环境；重复当前值返回 `changed: false`，实际切换成功后此前的观察全部失效。当前桌面只支持通过两次独立的显式 `getApp` 选择分别使用两种交互，两个方向的原地切换均返回 `INTERACTION_UNAVAILABLE`（重复 `visual` 返回 `changed: false`，但不检查存活）。取得应用授权后，`getApp` 可在所选环境和交互方式下启动未运行的安装项：当前桌面在登录图形会话中启动获准的桌面条目并等待新鲜的 AT-SPI 或 best-effort 视觉目标，虚拟屏则在隔离会话中启动。正常 `getApp` 流程会自动完成获准的待启动应用；`app.launch` 或原始 `launchApp` 只接受属于该环境的现有待启动句柄，绝不为已运行应用另起实例。若任务需要 cua 无法提供的启动参数或环境变量，补充技能 `linux-app-launch` 允许经适当授权直接由 shell 启动，作为狭窄的 Linux 启动例外；它不返回句柄、不授予 CUA 访问，也绝不绕过应用、Portal 或系统输入决定，因此操作前必须重新发现应用并取得新句柄。挂载了 skill 注册表且启用 `offerSkill` 时，还会注册补充技能 `linux-at-spi-setup` 与 `linux-app-launch`：前者主动告知用户可在授权后执行 AT-SPI 设置，把文档中的检查、启用与恢复命令作为起点，并要求 Agent 在授权范围内自行诊断和解决具体会话环境故障（DSH 与插件本身不负责开启 AT-SPI）；后者说明授权绑定的启动流程与受限的直接 shell 启动例外。`offerSkill: false` 时所有 CUA 技能都不注册，启用步骤与启动规范仍内联保留在指引中。
+Linux 提供方是普通的 `@mooling0602/dsh-cua-linux` 插件，随 payload 安装其 `lib/`、`locale/`、`src/` 与原生 helper。它沿用 DSH 共享的 `installCua` 注册、逐应用授权与 `cua_run_code`（PTC 预设中为原始 `cua` 工具）。提供方只服务当前登录桌面。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 XDG ScreenCast portal 截图。Visual 是 best-effort：按标题或应用 ID 匹配新窗口，在每次驱动连接中使用用户选择的一个 portal 显示器串流，从不证明应用归属或精确焦点；桌面条目图标仅用于展示。严格的 AT-SPI 前台核验需要完整 X11 EWMH 会话，或广告 wlroots foreign-toplevel 管理并提供匹配 seat 的 Wayland 合成器；GNOME 与 KDE Wayland 尚未验证。`typeText`、`paste`、`scroll`、`drag`、`selectText`、`show`、`window.show` 与 `setInteraction` 不在能力声明中。完整操作语义见[提供方文档](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
 
-依赖前台状态的操作需要受支持的桌面后端。完整 X11 会话通过 EWMH 窗口元数据和 `_NET_ACTIVE_WINDOW` 完成激活与核验；Wayland 需要合成器广告 wlroots foreign-toplevel 管理协议并提供匹配的 seat，驱动会确认所选无障碍窗口正是唯一的活动窗口。这条路径已在 headless Umbriel 上验证，尚未验证其他 wlroots 系列桌面、GNOME 和 KDE Wayland。没有受支持的后端时，严格的 AT-SPI 激活与输入会返回明确错误。驱动不调用外部 Umbriel 二进制。当前桌面的系统输入默认关闭，需在偏好设置中开启「允许请求使用系统鼠标和键盘」，并在每次支持的调用中传入 `useSystemInput: true`。AT-SPI 键盘输入会在受支持的后端核验前台目标；当前桌面视觉模式的输入是全局 best-effort：键盘输入发给当前焦点，指针动作需要最新的选中输出截图和可读取的 X11 或 wlroots 输出布局，且不保证局限于所指应用。RC.4 工具定义中的 `typeText` 没有系统输入选项，因此当前桌面的系统文本输入使用 AT-SPI `setValue`；虚拟屏上的 `typeText` 接受 Unicode。当前桌面的系统键盘路径上，`pressKey` 与 `sendKeyEvent` 支持可打印的美式布局 ASCII，以及具名的导航键、修饰键和功能键。
+Linux 提供方通过自己的 `cua-linux` 配置和共享 CUA 客户端的「偏好设置」区域暴露捕获偏好 **保存屏幕捕获授权**（`saveScreenCaptureAuthorization`，默认关闭）。启用后，Portal 可把所选的输出通过其不透明恢复令牌持久化到私有本地状态；它不会绕过选择器或授予输入权限。插件默认值还提供 30 秒截图超时、`indicator: true`，没有 preview 或 virtualScreen 字段。提供方不注册独立的 Linux 技能：共享 CUA 按渐进披露通过共享的 `computer-use` 技能传递指南，在渐进披露关闭或不可用时内联。系统输入仍需每次调用显式传入 `useSystemInput: true`；Visual 键盘和指针输入是全局 best-effort `uinput`，严格的 AT-SPI 输入会在派发前核验权威前台目标。当前桌面不提供 `typeText`；可编辑控件使用 AT-SPI `setValue`。
 
-虚拟屏不依赖桌面后端：它在私有 Sway 中运行，拥有独立的指针、键盘和窗口几何，`typeText(text)` 接受任意 Unicode，并显示预览浮窗。它不需要系统输入权限即可截图和点击。插件配置通过 `indicator`、`preview` 和 `virtualScreen` 控制指示器、预览以及虚拟屏的尺寸和几何；`screenshotTimeoutMs` 默认 30 秒，其中包含用户在 portal 中选择窗口的时间。驱动不再读取 `DSH_CUA_CAPTURE`，虚拟屏外观会自动跟随宿主。
+打包从后端的 `src/cua-linux/` 布局构建插件和两个 Rust helper（`dsh-cua-atspi` 与 `dsh-cua-ui`）。插件解析 DSH 已安装的共享 `@deepseek-ai/dsh-cua` 提供方，并要求其共享 CUA 依赖版本与提供方一致。Nix 派生从共享提供方的 pnpm 树链接声明的 peer。共享提供方的可写副本应用两项补丁：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host schema 及其生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 加入 Linux 状态卡片、Linux 专用权限说明、就绪与设置文案，以及绑定到外部插件配置的捕获偏好行，并从插件全部八份 locale 读取标签。应用授权、操作参数 schema、工具代码与原生协议保持上游原样。由于 DSH 设置表单只写入 volatile 字段，`src/cua-linux-settings-patch.mjs` 会在构建副本中把插件的捕获字段标记为 volatile，在原生 `hello` 帧中读取当前值，并适配插件的安装检查。组合补丁允许 Linux 通过 `ui-cua`，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `agentPreset: ptc` 的 `cua-linux` 行。电脑操作默认关闭。
 
-测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;` 替换默认源码。
-
-打包使用 `package/nix/cua-linux/` 下的表达式，从后端 `src/cua-linux/` 的包布局构建 provider 与 Rust 包装，不再评估后端仓库中仍描述 RC.2 的旧 Nix 文件。编译器生成全部六个 provider 模块，其中 `skill.js` 提供补充的 `linux-at-spi-setup` 和 `linux-app-launch` skill；`@deepseek-ai/schemastery` 通过显式链接解析。由于上游 RC.4 共享 `@deepseek-ai/dsh-cua` provider 只校验 macOS 与 Windows 的权限观测结果，Nix 包会把它的运行时可写文件复制到 `cuaShared`，保留指向原树的 pnpm 链接与源码链接，并带上 Linux provider 的 locale 目录运行 `src/cua-linux-permissions-patch.mjs`。该补丁扩展系统权限结果的联合类型、生成的 Zod 与 JSON 编解码器、类型声明及 Linux 状态卡片，并把 provider 的 `saveScreenCaptureAuthorization` opt-in 设置作为「偏好设置」开关挂载到 `cua-linux` 配置条目；应用授权、操作参数的 schema 与原生协议保持不变。开关的标题和说明来自 provider 导出的 `locale/en.json` 与 `locale/zh.json`，其他客户端语言回退到英文。由于 RC.4 的设置表单只公开标记为 volatile 的字段，`src/cua-linux-settings-patch.mjs` 还会将该 provider 字段标记为 volatile，在生成原生启动配置时读取其当前值，并适配上游安装检查的断言。后端和内置插件都解析到同一个 `cuaShared` 副本。打包还会让内置 `ui-cua` 的平台检查接受 Linux，并在 `cua-runtime` 分组中、`cua-windows` 之后加入配置为 `agentPreset: ptc` 的 `cua-linux` 行；30 秒截图超时与可选的 `saveScreenCaptureAuthorization: false` 默认值来自 provider。如果固定版本或任一上游锚点变化，补丁会让构建失败。权限页显示 AT-SPI 和 portal 截图是否可用，不代表已经获得持久录屏权限。
+测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;`。它只替换固定的后端归档，不改变 DSH 固定值或 npm-tarball 包。由于 `0.4.0-alpha.2` 尚未发布到 npm，npm-tarball 包仍停留在 `0.3.0-rc.4`。
 
 ## 桌面集成（Linux）
 
-上游把若干桌面行为限定在 `win32`，另有一处 Linux 缺口借鉴了下游修复。
-四者都是由 `desktop-shell-patch.mjs` 打进 `lib/main.js` 的小补丁——每个锚点
-都验证过在 bundle 中恰好出现一次，上游升级若挪动了这些代码，构建会直接失败，
-而不是发出一个半成品外壳：
+上游 0.4 已提供 Linux 托盘（包含 StatusNotifier 行为与相关设置）、关闭到后台的处理和本地化的 Linux 退出项，因此本包不再为这些界面打补丁。`desktop-shell-patch.mjs` 在打包后的 `lib/main.js` 中为剩余两项 shell 行为应用精确且各只出现一次的锚点；锚点移动会让构建失败：
 
-- **托盘图标。** 关闭窗口本来就只是隐藏（页面与 Host 继续运行），但上游只在
-  Windows 创建托盘——那正是把窗口叫回来的入口。现在 Linux 获得同一个
-  `DesktopTray`：单击重新打开窗口，右键菜单提供「打开/退出」，首次关闭时弹
-  一次性提示「正在运行的任务不会中断，可在系统托盘中重新打开窗口」（上游为
-  Windows 写的原话）再隐藏。图标走 StatusNotifierItem 注册，与 Linux 上所有
-  Electron 托盘一样，不涉及额外系统库。GNOME 下需要 AppIndicator 扩展才显示
-  图标（所有 SNI 应用皆然）。
-- **桌面通知。** Electron 在 Linux 上通过 `libnotify` 发通知，运行时按 soname
-  dlopen；找不到库时只打一行
-  `Unable to find libnotify; notifications disabled` 就把通知静默关掉。
-  因此启动器把 `libnotify` 放进 `LD_LIBRARY_PATH`，构建期还会以内置二进制
-  自身的解析路径探测同样的 dlopen——通知链路不会无声退化。通知遵循
-  FreeDesktop 桌面通知规范，需要桌面通知守护进程（主流桌面环境均自带）。
-- **隐藏菜单栏。** Linux 下应用菜单会以菜单栏形式出现在每个窗口。
-  `DSH_DESKTOP_HIDE_MENUBAR=1`（默认）把它隐藏但不移除菜单，快捷键
-  （编辑菜单、F12 开发者工具）照常可用；`DSH_DESKTOP_HIDE_MENUBAR=0` 恢复
-  显示。上游没有提供任何控制方式，故采用该环境变量。
-- **信号优雅退出。** `SIGINT`/`SIGTERM` 现在走外壳自身的清理流程退出，且
-  Host 以独立进程组启动，终端信号只作用于外壳——改编自
-  [Moraxyc/deepseek-harness.nix 的 `desktop-signal-shutdown.patch`](https://github.com/Moraxyc/deepseek-harness.nix/commit/c9999f47789aa77f21366571c8f05449cd671f49)，
-  待上游处理 Linux 终端信号后即可移除。
+- **隐藏菜单栏。** Linux 下应用菜单会以菜单栏形式出现在每个窗口。`DSH_DESKTOP_HIDE_MENUBAR=1`（默认）把它隐藏但不移除菜单，快捷键（编辑菜单、F12 开发者工具）照常可用；`DSH_DESKTOP_HIDE_MENUBAR=0` 恢复显示。上游没有提供控制方式，故采用该环境变量。
+- **信号优雅退出。** `SIGINT`/`SIGTERM` 走外壳自身的清理流程退出，且 Host 以独立进程组启动，终端信号只作用于外壳。它改编自 [Moraxyc/deepseek-harness.nix 的 `desktop-signal-shutdown.patch`](https://github.com/Moraxyc/deepseek-harness.nix/commit/c9999f47789aa77f21366571c8f05449cd671f49)，待上游处理 Linux 终端信号后即可移除。
+
+Electron 在 Linux 上通过 `libnotify` 发通知，运行时按 soname dlopen；找不到库时只打一行 `Unable to find libnotify; notifications disabled` 就把通知静默关掉。因此启动器把 `libnotify` 放进 `LD_LIBRARY_PATH`，构建期还会以内置二进制自身的解析路径探测同样的 dlopen——通知链路不会无声退化。通知遵循 FreeDesktop 桌面通知规范，需要桌面通知守护进程（主流桌面环境均自带）。
+
+### 平铺桌面下的标题栏
+
+DSH 0.4 用 `frame: false` 创建 Linux 主窗口，再由 preload 自绘一条 40px 标题栏：拖拽条、`Application`/`Edit` 菜单以及最小化、最大化、关闭按钮。它在浮动桌面上承担窗口装饰，但在平铺合成器里重复了合成器已经负责的边框与控制，既浪费一行窗口高度，又让页面切换到为标题栏准备的布局（顶部留白、与标题栏等高的侧栏切换按钮、提示框位置）。`desktop-titlebar.mjs` 让工作区 preload 在标记文档根之前跳过这条标题栏，连同其菜单和按钮一起不创建。
+
+默认自动判断（`DSH_DESKTOP_TITLEBAR=auto`）：当 `XDG_CURRENT_DESKTOP`、`XDG_SESSION_DESKTOP` 或 `DESKTOP_SESSION` 指出已知的平铺合成器——niri、Hyprland、Sway、SwayFX、i3、umbriel、river、bspwm、dwm、awesome、qtile、herbstluftwm、xmonad、spectrwm、stumpwm、LeftWM、dwl、EXWM、newm 或 velox——或存在对应的会话/套接字变量（`NIRI_SOCKET`、`HYPRLAND_INSTANCE_SIGNATURE`、`SWAYSOCK`/`SWAY_SOCKET`、`I3SOCK`、`UMBRIEL_SOCKET`、`RIVER_SOCKET`、`BSPWM_SOCKET` 或 `AWESOME_SOCKET`）时，隐藏标题栏。`DSH_DESKTOP_TITLEBAR=hide` 在 Linux 上即使遇到未识别的合成器也隐藏，`DSH_DESKTOP_TITLEBAR=show` 即使在已识别的合成器上也保留上游标题栏；其他值会警告并回退到 `auto`。同一判断还会折叠欢迎窗口空着的 36px 标题栏行，并跳过它的两个窗口按钮。其他系统与非平铺桌面保留上游标题栏；本补丁不修改任何窗口 `frame` 选项，因此合成器仍自行绘制装饰并负责关闭。
 
 ### 窗口毛玻璃
 
@@ -78,13 +62,9 @@ Linux 后端以自包含的 RC.4 provider 构建，通过官方 `installCua` 注
   darwin 分支在 Linux 上的对应物。Electron 在 Linux 上没有 vibrancy，也没有
   `backgroundMaterial`；而缺少 `transparent` 时它交给合成器的是不透明表面，
   页面再怎么调样式也透不出来。
-- bundle 自己 `serveWebDocument()` 送出的文档会被注入一段样式表，承载前端为
-  darwin 发布的那批规则在 Linux 上的对应物；同一注入点还会带上下面要说的淡出
-  脚本。要让背景透出来，得先请四个表面让开：`html` 与 `body` 的背景、frame 元素
-  （换成它自身 `--dsw-alias-bg-base` 的 72% 着色，好让文字在模糊壁纸上依旧清晰）、
-  侧边栏列以及其内层表面消费的 `--dsw-specific-sidebar-fill` 令牌、对话根节点。
-  少清任何一个都足以把模糊盖住，因为一层不透明表面就能挡住其余全部。内容自身的
-  背景保持不变，卡片与面板仍然清晰可读，毛玻璃从界面四周显现。
+- bundle 自己 `serveWebDocument()` 送出的文档会被注入一段样式表，承载前端为 darwin 发布的那批规则在 Linux 上的对应物；同一注入点还会带上下面要说的淡出脚本。要让背景透出来，得先请这些表面让开：`html` 与 `body` 的背景、frame 元素（换成它自身 `--dsw-alias-bg-base` 的 72% 着色，好让文字在模糊壁纸上依旧清晰）、侧边栏列以及其内层表面消费的 `--dsw-specific-sidebar-fill` 令牌、对话根节点。少清任何一个都足以把模糊盖住，因为一层不透明表面就能挡住其余全部。内容自身的背景保持不变，卡片与面板仍然清晰可读，毛玻璃从界面四周显现。
+
+  上游 0.4 的 AppFrame 又在着色后的 frame 上方增加了三层铺满区域的表面：中间列、底部行与标题栏条带（`.frame::before`）。底部行在任何变体下都保留不透明的 `--dsw-alias-bg-base` 填充；带标题栏的变体还给中间列同样的填充，并用侧栏令牌绘制标题栏条带。原 Linux 规则编写时布局里还没有这几层，于是它们把主区域盖住，只有侧边栏还能看到模糊。本包现在也清空这三处填充：由下方 frame 的半透明着色提供主区域的毛玻璃，而在非平铺会话或 `DSH_DESKTOP_TITLEBAR=show` 保留标题栏时，标题栏条带保持透明。
 
   上游用实心 `--dsw-alias-bg-base` 填充遮住置顶控件下方滚动的内容：输入框座位
   36px 渐隐到实心、插件页页头的滚动联动 `::before`、插件市场的 sticky 头部、
@@ -100,12 +80,13 @@ Linux 后端以自包含的 RC.4 provider 构建，通过官方 `installCua` 注
   四个置顶控件都不再填充，而是让内容淡出。注入的脚本在每一帧滚动时量取控件边沿在
   视口中的位置，并把渐变的两端换算成被遮罩元素自身的坐标写回去，于是淡出带始终钉在
   控件边沿，而内容照常滚动。遮罩图覆盖元素整个盒子，没有图片边缘：只有渐变带被淡化，
-  带外内容完全不受影响。两个插件页页头各淡出 28px：插件市场按头部自身下沿，插件页按
-  页头的紧凑高度（滚动时它的头部会被裁到 `--plugin-header-paint-height`，所以边界
-  落在那里而不是页头盒子的全高）。展开的「思考」行则按展开头的下沿、但用更长的 48px
+  带外内容完全不受影响。两个插件页页头各提供 20px 过渡：插件市场遮住自身下沿背后的内容，
+  插件页则让刚在紧凑页头高度（0.4 中为 `--plugin-header-compact-height: 52px`）下方
+  露出的列表内容前 20px 逐渐显现，所以边界落在实际绘制的页头上，而不是带内边距的整块
+  页头盒子。展开的「思考」行则按展开头的下沿、但用更长的 32px
   过渡带——展开头本身只有 24px 高，若过渡带收在头部边沿，就等于把过渡全塞进头部里，
   几乎看不出来。输入框座位遮的是正文的消息列（它与座位是兄弟节点），边界就是座位顶边：
-  正文在输入框上方 48px 内渐隐、在输入框下方完全隐藏，这与上游那套实心渐变的职责一致。
+  正文在输入框上方 36px 内渐隐、在输入框下方完全隐藏，这与上游那套实心渐变的职责一致。
   这条边界跟着输入框高度而不是滚动走，因此脚本另用 ResizeObserver 在输入卡片长高时
   重新量取。整个过程不移动任何节点，各组件自己的滚动联动布局照常工作。
   `prefers-reduced-transparency: reduce` 下遮罩撤掉、控件恢复上游实色填充，页头文字
@@ -143,7 +124,7 @@ NIRI_CONFIG=/home/user/.config/niri-some-flavour/config.kdl
 
 ```kdl
 window-rule {
-    match app-id=r#"^deepseek-ai-dsh-desktop$"#
+    match app-id=r#"^deepseek-harness$"#
     background-effect {
         blur true
     }
@@ -156,56 +137,24 @@ window-rule {
 直接透过页面底色，其上的文字可能损失对比度。要彻底关掉该效果，去掉规则即可，
 或者构建时跳过第 2b 步。
 
-窗口本身保持 `frame: true`：niri 以服务端装饰接管圆角、边框与焦点环
-（`prefer-no-csd`、`clip-to-geometry`、`draw-border-with-background false`），
-客户端不需要也不应该绘制装饰或自备拖拽区域。
+上游 0.4 已以 `frame: false` 创建 Linux 主窗口，因此本包不添加 frame 选项，也不自备拖拽区域。在平铺合成器上，上面的标题栏补丁会移除客户端唯一自绘的标题栏；niri 仍通过 `prefer-no-csd`、`clip-to-geometry` 与 `draw-border-with-background false` 在服务端绘制圆角、边框与焦点环。在非平铺会话或 `DSH_DESKTOP_TITLEBAR=show` 下保留标题栏时，上游的 40px 条带仍是拖拽区，毛玻璃补丁只清空它绘制的背景。
 
 ### 菜单本地化
 
-外壳自带 `en` 与 `zh` 两套消息表，并把多数菜单项都建在
-`currentDesktopLocale().messages` 之上；但有三种菜单项交给了 Electron 自己填，
-在 Linux 上它们一律显示英文。`desktop-menu-locale.mjs` 负责把它们本地化，且
-补丁里从头到尾没有写死任何中文字符串：
+外壳自带 `en` 与 `zh` 两套消息表，并把多数菜单项建在 `currentDesktopLocale().messages` 之上。上游 0.4 已自行给 Linux 的应用菜单退出项本地化并注册 `Ctrl+Q`；`desktop-menu-locale.mjs` 负责剩余两处，且补丁中不写死任何中文字符串：
 
-- **编辑菜单。** 非 macOS 平台用 `{ role: "editMenu" }` 让 Electron 填充
-  撤销/重做/剪切/复制/粘贴/删除/全选。Linux 上 Electron 无论系统语言是什么都
-  用英文渲染这些 role 的标签——`zh-CN` 桌面上的菜单就从「应用」旁边冒出
-  `Edit`/`Undo`/`Cut`/`Select All`。补丁把这一项逐条列出，**保留 role**、只把
-  `label` 换成消息表里的值；保留 role 正是为了不改变行为与默认快捷键，变的只有
-  文字。
-- **右键菜单。** 上下文菜单模板本来就会把 `role` 映射成
-  `messages[item.role]`，但开启该分支的条件写的是 `win32`。现在条件覆盖所有
-  非 macOS 平台，Linux 上的 `复制`/`粘贴`/`全选` 也随之跟随外壳语言。
-- **退出项。** 应用菜单的退出项在 macOS 上取 `quitApplication`、Windows 上取
-  `exitApplication`，Linux 则是空的 `{}`。现在 Linux 拿到 `quitApplication`
-  ——「退出 DeepSeek Harness」，与 macOS 的同一项一致，而不是裸露的 `quit`
-  （「退出」）。
+- **编辑菜单。** 非 macOS 平台使用 `{ role: "editMenu" }`，Linux 上 Electron 无论系统语言都用英文渲染 role 标签。补丁为 Linux 逐条列出菜单项，保留 role 并只从消息表取 `label`；保留 role 保留行为与默认快捷键，只改变文字。
+- **右键菜单。** 上下文菜单模板把 `role` 映射成 `messages[item.role]`，原本只在 `win32` 启用。现在条件覆盖所有非 macOS 平台，Linux 上的复制、粘贴、全选也随之跟随外壳语言。
 
-英文会话解析到 `en` 表，因此显示的必然是 `Edit`/`Undo`/`Copy`/
-`Quit DeepSeek Harness`，不存在显示中文的可能。标签在构建模板的函数内部读取，
-而 `platformMenus()` 每次调用都会重建模板、`refreshApplicationMenu()` 会在启动、
-已存语言偏好加载完成以及收到 `localeChanged` IPC 时运行——所以切换语言会重新
-贴标签，而不是把上一种语言留在原地。macOS 不做改动：原生菜单由 AppKit 自己
-本地化，补丁只动非 macOS 分支。
-
-启动器条目是唯一在消息表之外的部分，因此在 `.desktop` 文件里单独本地化：
-`Comment[zh_CN]` 提供中文简介，其它语言的桌面回落到 `Comment=`。`Name=` 无需
-变体——外壳自己的消息表里产品名同样不翻译。
+英文会话解析到 `en` 表，因此显示 `Edit`、`Undo`、`Copy` 与上游的 `Quit DeepSeek Harness`，不存在显示中文的可能。标签在构建模板的函数内部读取，`platformMenus()` 每次调用都会重建模板，`refreshApplicationMenu()` 在启动、已存语言偏好加载完成以及收到 `localeChanged` IPC 时运行，所以切换语言会重新贴标签。macOS 不改动：原生菜单由 AppKit 自己本地化，补丁只动非 macOS 分支。
 
 ### 桌面身份
 
-任务栏靠**名字**把窗口和它的图标对上，而这个名字有四种写法必须一致：
-Wayland 的 `app_id`、X11 的 `WM_CLASS`、`.desktop` 文件名以及该条目里的
-`StartupWMClass`。前两者不由本包决定——Electron 从应用清单推导
-（`packageJson.desktopName`，没有则把 `app.name` 转成短横线小写 slug），
-窗口照它自己的结果上报，与本包装了什么无关。此前窗口报的是
-`deepseek-ai-dsh-desktop`（源自私有包名 `@deepseek-ai/dsh-desktop`），而条目
-却装成 `deepseek-harness.desktop`，两者对不上，Wayland 任务栏于是退回通用图标。
+任务栏靠**名字**把窗口和它的图标对上，而这个名字有四种写法必须一致：Wayland 的 `app_id`、X11 的 `WM_CLASS`、`.desktop` 文件名以及该条目里的 `StartupWMClass`。前两者不由本包决定——Electron 从应用清单推导（`packageJson.desktopName`，没有则把 `app.name` 转成短横线小写 slug）。
 
-现在条目按 Electron 实际上报的 id 命名，`StartupWMClass` 也改用同一个值，而不是
-产品名。`desktop-identity.mjs` 会在构建期用 Electron 自身的算法从随包的应用清单
-重新推导该 id，并比对文件名、`StartupWMClass` 与 `Icon=`；上游若改了那个私有包名，
-构建会直接失败并同时列出两侧的值，而不是让每个窗口静默失配。
+DSH 0.4.0-alpha.2 在该清单中设置了 `"desktopName": "deepseek-harness.desktop"`，因此 Electron 将 Wayland `app_id` 和 X11 `WM_CLASS` 设为 `deepseek-harness`。安装的 `.desktop` 条目名为 `deepseek-harness.desktop`，`StartupWMClass` 与图标也都使用 `deepseek-harness`。
+
+`desktop-identity.mjs` 会在构建期用 Electron 自身的算法从随包的应用清单重新推导该 id，并比对文件名、`StartupWMClass` 与 `Icon=`；上游若改变桌面身份，构建会直接失败并同时列出两侧的值，而不是让每个窗口静默失配。
 
 图标也按同一身份安装，既包含窗口与托盘使用的位图，也包含上游提供的矢量原件。
 
@@ -248,7 +197,7 @@ resources/icon.png                          窗口/任务栏图标
 `lib/main.js`）只做类型检查，**不与任何值比对**。陈旧的值会被静默接受，因此
 构建阶段拒绝猜测。
 
-构建期会做九项检查，而不是留到用户的启动阶段才发现问题（检查脚本位于
+构建期会做十项检查，而不是留到用户的启动阶段才发现问题（检查脚本位于
 [`scripts/`](scripts/)）：
 
 - `desktop-coverage.mjs` 校验打包后外壳里的每一个裸导入都能在
@@ -260,9 +209,12 @@ resources/icon.png                          窗口/任务栏图标
   做语法检查；上游升级若挪动了被打补丁的代码，构建会点名是哪一处补丁失败。
 - `desktop-window-glass.mjs` 让两处窗口毛玻璃补丁遵守同一套纪律：锚点不再恰好
   出现一次就点名失败，改写后的 bundle 会再被语法检查一次。
-- `desktop-menu-locale.mjs` 对三处菜单本地化补丁做同样的检查。这里的锚点校验
+- `desktop-menu-locale.mjs` 对两处菜单本地化补丁做同样的检查。这里的锚点校验
   同时也是「英文用户不会看到中文」的保障：标签只从外壳自带的消息表里读取，
   所以锚点一旦挪位就是构建失败，而不会留下一句话写死的字符串。
+- `desktop-titlebar.mjs` 对工作区与欢迎页两个 preload 做同样的检查：每个锚点
+  必须只出现一次，判断逻辑只可能在 Linux 上隐藏标题栏，改写后的两个 preload
+  还会再次做语法检查。
 - `desktop-identity.mjs` 从随包的应用清单重新推导桌面 id，条目文件名、
   `StartupWMClass` 或图标与之不符就拒绝该产物，Wayland 窗口不会无声地失去图标。
 - `desktop-inspector-worker.mjs` 从随包的运行时中读出实验性 Inspector 的 Worker
@@ -279,20 +231,11 @@ resources/icon.png                          窗口/任务栏图标
   后端使用的解析方式），通知栈被静默禁用会让构建失败。
 - primary-runtime 清单中的 `node` 字段会与实际链接的二进制比对。
 
-正因如此，升级版本只需运行
-`package/nix/git/update.sh`——本包没有自己的 pin，
-也不存在单独的更新步骤；它的模块清单会在构建时针对新的上游目录树被校验。
-该脚本同时会同步本文件顶部那行 `当前版本：`，除此之外不再动本包的任何文件。
+正因如此，升级上游版本使用 `package/nix/git/update.sh`；本包没有单独的上游源码 pin，其模块清单会在构建时针对新的上游目录树被校验。该脚本同时会同步本文件顶部那行 `当前版本：`。CUA 后端 pin 独立记录在 `package/nix/desktop/package.nix`，并在 `package/common/version.json` 中保存对应的 `cuaRev` 与 `cuaSha256`；两者需随后端检出一起更新。
 
 本包中有一些版本号是**记录下来的证据**而非 pin，更新脚本故意不碰它们：
 
-- 每个补丁最后一次人工核对时所在的 bundle 版本，位于
-  `desktop-shell-patch.mjs`（当前为 `0.2.2-rc.2`）、
-  `desktop-window-glass.mjs`（当前为 `0.2.2-rc.2`）与
-  `desktop-menu-locale.mjs`（当前为 `0.2.2-rc.2`）的文件头。它们是**证据**
-  而非 pin：锚点是否仍然有效，由构建针对每一棵新目录树重新检查，所以停在那儿
-  的数字是诚实的——它说明补丁最后一次被肉眼审视是在哪个 bundle 上。自动改写它
-  等于声称做过一次并未发生的复核。
+- 每个补丁最后一次人工核对时所在的 bundle 版本，位于 `desktop-shell-patch.mjs`、`desktop-window-glass.mjs`、`desktop-menu-locale.mjs` 与 `desktop-titlebar.mjs` 的文件头（当前均为 `0.4.0-alpha.2`）。它们是**证据**而非 pin：锚点是否仍然有效，由构建针对每一棵新目录树重新检查，所以记录的数字说明补丁最后一次针对哪个 bundle 复核。自动改写它等于声称做过一次并未发生的复核。
 - `desktop.nix` 第 5 条注释里的 Electron、Node 与 libvips 版本。sharp 的崩溃是在
   那几个确切构建上测出来的；正是这些数字让这段注释可以被核对，而版本升级不会
   改变其中任何一项测量结果。
