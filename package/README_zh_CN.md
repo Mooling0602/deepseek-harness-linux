@@ -1,10 +1,71 @@
-# 发行版打包
+# Linux 发行版软件包
 
-这些脚本为 Linux 发行版打包 DeepSeek Harness，不需要 Nix。产物与官方发布的桌面应用相同：Electron 以及内置的 Node.js、pnpm、Python 运行时都在包内，宿主只需要提供 Electron 链接的 X11/Wayland 库。同时支持 x86_64 与 aarch64。
+[English](README.md) · 简体中文 · [项目首页](../README_zh_CN.md) · [Nix 指南](nix/README_zh_CN.md)
 
-打包分两步：`package/common/build-app.sh` 从固定的上游源码构建一个可移植的应用目录；各 `package/<format>/build.sh` 再把该目录打成对应格式的原生包。
+使用预构建包请先看[下载和安装命令](../README_zh_CN.md#安装桌面版)。五种格式均内置 Electron、Node.js、pnpm 和 Python，仍需图形桌面会话和 Electron 所依赖的系统库。桌面版的启动命令是 `deepseek-harness`，不是 `dsh`。
 
-## 快速开始
+## 升级与卸载
+
+使用 `.tar.zst` 请看[更新压缩包版](#更新压缩包版)。使用 deb、rpm 或 Arch 软件包时，用首次安装的命令安装新版软件包即可。卸载时按发行版选择 `sudo apt remove deepseek-harness`、`sudo dnf remove deepseek-harness` 或 `sudo pacman -R deepseek-harness`。使用 AppImage 时，退出应用后替换或删除下载的文件即可。如果自动电脑操作不可用，请检查[运行依赖](#安装内容)。
+
+## 压缩包安装
+
+选择普通的 `.tar.zst`，**不要选** Arch 的 `.pkg.tar.zst`。进入解压目录，先检查 `install.sh` 旁边有没有 `installer.py`。请保留解压目录，以便日后卸载。
+
+> [!WARNING]
+> **包括已发布的 `0.4.0-rc.1-1` 在内，旧压缩包没有 `installer.py`。** 旧版卸载脚本会删除整个 `PREFIX`。请勿给旧脚本指定共用目录，也不要套用下方的新版命令。想试用旧版，可直接在解压目录运行 `./app/deepseek-harness`。
+
+### 使用安装清单的新版脚本
+
+安装和卸载均需要系统提供 Python 3.8 或更高版本。仅安装给当前用户时，**不要用 sudo**：
+
+```sh
+test -f ./installer.py && PREFIX="$HOME/.local" ./install.sh
+"$HOME/.local/bin/deepseek-harness"
+```
+
+指定 `$HOME/.local` 等绝对路径作为 `PREFIX` 时，应用放在 `$PREFIX/lib/deepseek-harness`，命令入口放在 `$PREFIX/bin`，桌面入口和图标放在 `$PREFIX/share`。请使用真实目录，路径中的父目录不能是符号链接。全系统安装请不设置 `PREFIX`，运行 `sudo ./install.sh`。默认应用目录是 `/opt/deepseek-harness`，命令入口和桌面文件安装到 `/usr/local`。请勿与发行版原生包混用。
+
+**卸载：** 退出应用，进入带 `installer.py` 的解压目录。上例的个人安装使用 `test -f ./installer.py && PREFIX="$HOME/.local" ./uninstall.sh`；默认系统安装使用 `test -f ./installer.py && sudo ./uninstall.sh`。脚本会核对 `.install-manifest`，仅移除未改动的安装文件，保留已修改的文件和其他文件。请勿手动删除清单。
+
+### 更新压缩包版
+
+1. 完全退出应用，包括托盘中的后台进程。运行 `uname -m` 查看架构，从[发布页](https://github.com/Mooling0602/deepseek-harness-linux/releases)下载对应的新版 `.tar.zst`，不要选 `.pkg.tar.zst`。
+2. 将新版解压到新目录，不要覆盖旧版。在包含 `install.sh` 的**新版解压目录**打开终端。如果原来是直接运行 `./app/deepseek-harness`，在这里执行同一命令，启动成功后更新自建快捷方式即可，后面的步骤都可以跳过。
+3. 如果用过安装脚本，先确认新版解压目录有 `installer.py`，系统有 Python 3.8 或更高版本。缺少 `installer.py` 表示下载的仍是旧包，请勿运行其中的安装或卸载脚本。
+4. 按**上一次的安装方式**选择下面一种操作。`PREFIX` 是安装时指定的根目录，不是刚才的解压目录。若不记得装在哪里，可运行 `command -v deepseek-harness && readlink -f "$(command -v deepseek-harness)"` 查看命令入口和它指向的程序。安装清单 `.install-manifest` 在程序旁边，是隐藏文件。
+
+#### 旧版没有清单，或不确定装在哪里
+
+包括已发布的 `0.4.0-rc.1-1`。**不要运行旧版卸载脚本。** 最稳妥的方式是保留原安装，在一个新的个人目录里安装并启动新版。首次执行前确认 `~/.local/opt/dsh-tarball` 尚未被其他软件占用。无需 `sudo`：
+
+```sh
+test -f ./installer.py &&
+  PREFIX="$HOME/.local/opt/dsh-tarball" ./install.sh &&
+  "$HOME/.local/opt/dsh-tarball/bin/deepseek-harness"
+```
+
+看到 `installed` 后跟以 `/dsh-tarball/lib/deepseek-harness` 结尾的路径，且应用正常打开，即已从新位置启动。原来的菜单项和 `deepseek-harness` 命令可能仍指向旧版。以后用最后一行启动，下一次升级在新的解压目录重复这组命令。要卸载这份新安装，使用 `test -f ./installer.py && PREFIX="$HOME/.local/opt/dsh-tarball" ./uninstall.sh`。
+
+#### 已有清单，原地升级
+
+无需先卸载。使用原来的用户和安装位置，在新版解压目录执行对应的一行。安装成功后，用右栏的命令启动。
+
+| 原来的安装位置 | 更新命令 | 启动命令 |
+| --- | --- | --- |
+| 个人安装 `~/.local` | `test -f ./installer.py && PREFIX="$HOME/.local" ./install.sh` | `"$HOME/.local/bin/deepseek-harness"` |
+| 默认系统安装 `/opt/deepseek-harness` | `test -f ./installer.py && sudo ./install.sh` | `/usr/local/bin/deepseek-harness` |
+
+若原先用了其他 `PREFIX`，将个人安装示例中的 `$HOME/.local` 替换为当时的绝对路径，不要再追加 `lib/deepseek-harness`。若脚本提示文件已修改或来源不明，请先备份并核对提示的文件，不要删除清单或改用 `sudo` 强行覆盖。
+
+#### 旧版没有清单，但想沿用原位置
+
+- **原来用 `sudo ./install.sh` 安装：** 先确认不是由系统包管理器安装。用文件管理器或管理员工具把专用的 `/opt/deepseek-harness` 整个目录移到备份位置。另行检查 `/usr/local/bin/deepseek-harness`、`/usr/local/share/applications/deepseek-harness.desktop` 和 `/usr/local/share/icons/hicolor/512x512/apps/deepseek-harness.png`，只将确认属于旧版的入口和图标移入备份。然后执行上表的系统更新命令并启动验证。
+- **原来指定了个人目录：** 如果这个目录只装了旧版，可先将它整体移到备份位置，再按上表的个人安装方式重装。如果目录还包含其他软件（例如 `~/.local`），**不要移动或删除整个目录**。请使用上面的独立目录方案；清理旧文件时对照旧压缩包的 `app/` 和旧启动器目标逐项确认。
+
+## 从源码构建
+
+在架构匹配的 x86_64 或 aarch64 主机上，从仓库根目录运行以下脚本。先构建一次应用目录，再按目标格式选择打包脚本。源码更新和 CI 说明见[维护指南（英文）](MAINTENANCE.md)。
 
 ```console
 # 1. 构建应用 payload（每个版本一次，约 15 分钟，需要联网）
@@ -20,7 +81,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 
 各打包脚本可选传入 `<app-dir>` 与 `<output-dir>`，默认分别为 `package/out/linux-unpacked` 和 `package/out`。
 
-`<artifact-version>` 是受跟踪的下游发布版本，例如 `0.4.0-alpha.2-1`。当 `package/common/downstream-version.json` 为 `unreleased` 时，打包使用官方版本作为开发构建的回退名称。
+`<artifact-version>` 是下游发布版本，例如 `0.4.0-rc.1-2`。内置客户端仍保留上游版本（此例为 `0.4.0-rc.1`）。如果下游版本为 `unreleased`，开发构建直接使用上游版本，不附加构建号。
 
 第一步按宿主架构构建 payload；可显式设置 `DSH_PACKAGE_ARCH=arm64`（或 `x64`）。如果宿主架构与请求的 payload 不一致会直接拒绝，因为上游流程会执行刚刚准备好的 Electron 与 Python 运行时。各打包脚本从 payload 里的 ELF 启动器读取架构，因此包元数据与发布附件名始终与其中的二进制一致。Debian 包元数据使用 `amd64` 或 `arm64`；RPM、pacman 与 AppImage 元数据使用 `x86_64` 或 `aarch64`；所有最终附件名统一使用 `x86_64` 或 `aarch64`。
 
@@ -33,7 +94,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 | 路径 | 用途 |
 | --- | --- |
 | `package/common/build-app.sh` | 获取、构建并组装 `package/out/linux-unpacked` |
-| `package/common/downstream-version.json` | 受跟踪的下游发布版本（首次 release commit 前为 `unreleased`），由 release commit 更新 |
+| `package/common/downstream-version.json` | 下游发布版本，切换上游版本时重置为 `unreleased` |
 | `package/common/arch.sh` | 从 payload 的 ELF 启动器读取架构 |
 | `package/common/release.sh` | 校验发布版本并生成统一附件名与原生包修订字段 |
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
@@ -46,19 +107,13 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 | `package/appimage/` | AppImage 配方，使用固定版本的 `appimagetool` |
 | `package/tarball/` | 带 `install.sh`/`uninstall.sh` 的便携 `.tar.zst` |
 
-`.github/workflows/packages.yml` 在 GitHub Actions 上执行同样的脚本：payload 分别在 GitHub 托管的 x64（`ubuntu-24.04`）与 arm64（`ubuntu-24.04-arm`）runner 上各构建一次，随后 deb 与 rpm 在对应架构的 Debian、Fedora 容器中打包，Arch 包则在同一架构的 runner 上使用 libarchive 与 zstd 生成。官方的 `archlinux` Docker 镜像只发布 amd64，无法用于 arm64 的 pacman job。artifact 命名为 `<format>-x64` 与 `<format>-arm64`。推送的 head commit 标题使用 `chore` 或 `docs` 类型（可带 scope 或 `!` 破坏性标记），或使用 `ci(no-build)`、`ci(no-build)!` 类型时，会跳过构建；普通 `ci` 和 `ci(build)` 仍会构建，手动触发则始终构建。被跳过的推送不会取消更早的构建：工作流不再设置跨 run 取消。产物作为构建 artifact 上传，发布交给 `.github/workflows/release.yml`。
-
-`.github/workflows/release.yml` 只消费这些 artifact，不自行构建软件包。推送到 `main` 且 head commit 标题符合 `release: v<version>` 时会触发，不再按受跟踪版本文件的变化路径过滤；提交中也可以包含其他改动，工作流校验受跟踪版本、提交标题与 CHANGELOG 小节，不检查提交改动了哪些文件。release commit 本身可以是 merge commit，但它的标题必须符合发布规范，并且被合并的分支不含其他 release commit；标题为其他信息的 merge commit 不能夹带 release commit。工作流等待该提交的其他 CI run 结束，并收集所有未过期且已成功构建并上传的最终包 artifact，即使同一 run 中另有 job 失败。它只接受与发布版本、格式和架构对应的统一命名。至少有一个最终包后，它才创建或核验附注 tag 并发布 GitHub Release。手动触发会沿 main 的第一父提交历史定位既有 release commit 并采用增量方式：已有 Release 元数据和资产保持不变，只上传缺失资产，相同资产保留，同名但内容冲突则失败。Release 绝不会从另一个 `HEAD` 发布。
-
 ## 安装内容
 
 deb、rpm、pacman 三种包使用同一布局：应用位于 `/opt/deepseek-harness`，`/usr/bin/deepseek-harness` 指向它，桌面入口在 `/usr/share/applications`，图标在 `/usr/share/icons/hicolor/512x512/apps`。`chrome-sandbox` 保持 4755 权限，使限制非特权用户命名空间的发行版上 Electron 的 setuid 沙箱仍可用。
 
-AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `install.sh` 与 `uninstall.sh`。默认的 root 安装使用 `/opt/deepseek-harness`，并把命令入口、桌面入口和图标注册到 `/usr/local`；设置绝对路径 `PREFIX` 后，应用位于 `$PREFIX`，命令入口与桌面文件位于 `$PREFIX/bin` 和 `$PREFIX/share`，自定义安装不需要写 `/usr/local` 的权限。卸载时使用相同的 `PREFIX`。这两种格式无法声明依赖，电脑操作功能所需的系统组件需手动安装：`at-spi2-core`、`dbus`、带 PipeWire 插件的 GStreamer、`rsvg-convert` 和桌面 portal。Rust helper 已随包提供；驱动不再运行私有合成器，也不依赖 `sway`、`grim`、`libxkbcommon` 或 `xkbcli`。
+AppImage 和[压缩包](#压缩包安装)均无法声明依赖，电脑操作功能所需的系统组件需手动安装：`at-spi2-core`、`dbus`、带 PipeWire 插件的 GStreamer、`rsvg-convert` 和桌面 portal。Rust helper 已随包提供；驱动不再运行私有合成器，也不依赖 `sway`、`grim`、`libxkbcommon` 或 `xkbcli`。
 
 电脑操作只服务当前登录桌面。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 portal 截图。Visual 是 best-effort 路径：按标题或应用 ID 匹配新窗口，并在每次驱动连接中截取由用户选择的一个 portal 显示器串流，不能证明应用归属。Visual 激活是后端 best-effort 请求，指针和键盘输入通过全局 best-effort `uinput` 发出；显式系统输入每次调用都需要 `useSystemInput: true`，严格的 AT-SPI 前台核验需要受支持的 X11 EWMH 或 wlroots 后端。插件的 `saveScreenCaptureAuthorization` 选项（默认关闭）会请求 Portal 持久保存该输出选择，并以 Portal 的不透明恢复令牌存储，客户端把它显示为「保存屏幕捕获授权」。提供方按渐进披露方式使用共享的 `computer-use` 技能，不再注册独立的 Linux 技能；详细行为见[插件 README](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
-
-内置 DSH 保留官方版本，因此 `dsh --version` 报告 `0.4.0-rc.1`。下游版本在下一个 release commit 设为 `<官方客户端版本>-1` 并同步原生包修订字段之前保持 `unreleased`；开发构建使用官方版本作为附件版本回退，不附加下游构建号。
 
 ## Linux 补丁
 
@@ -68,12 +123,8 @@ AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `i
 - `desktop-window-glass.mjs`：上游只在 macOS 实现的半透明窗口与玻璃样式，并补上 0.4 AppFrame 中会挡住模糊的新增图层。
 - `desktop-menu-locale.mjs`：Linux 上本地化的编辑菜单与右键菜单（上游现在自行本地化退出项）。
 - `desktop-titlebar.mjs`：在平铺合成器下隐藏 0.4 Linux 自绘标题栏，以及欢迎窗口的标题栏行与窗口按钮。`DSH_DESKTOP_TITLEBAR=auto` 自动识别已知的平铺合成器，`hide` 强制隐藏，`show` 保留上游标题栏。
-- `package/common/cua-linux.mjs`（使用 `src/cua-linux-patch.mjs` 中的共享组合辅助函数、`src/cua-linux-permissions-patch.mjs` 中的权限 schema 补丁与 `src/cua-linux-ui-patch.mjs` 中的客户端界面补丁；Nix 打包器的 `src/desktop-cua-linux.mjs` 应用相同集成）：按 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 `src/cua-linux/` 包布局构建外部插件。Cargo 把 `dsh-cua-atspi` 与 `dsh-cua-ui` helper 直接编译到插件的 `bin/`；工作区的 TypeScript 编译器生成插件的 `lib/`，包括 `index.js`、`guidance.js` 与 `native-runtime.js`。插件以 `@mooling0602/dsh-cua-linux` 名称连同本地化资源安装，并解析 payload 中唯一的共享 `@deepseek-ai/dsh-cua` 实例。构建会拒绝共享 CUA 依赖与已安装 provider 版本不匹配的插件 pin。共享 CUA 提供方只做两处小适配：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host 端的判别联合以及生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 增加 Linux 状态卡片、Linux 专用权限说明、八种客户端语言的 Linux 就绪与设置文案，并把插件的 `saveScreenCaptureAuthorization` 设置显示为「偏好设置」开关，写入 `cua-linux` 配置条目。开关的标题和说明来自插件全部八份 locale（`en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt`）；缺少任一语言的文案会使补丁失败。构建副本把该配置字段标记为 volatile，在生成原生启动配置时读取其当前值，并适配插件的安装检查。应用授权、操作参数 schema 与原生协议保持上游原样。打包允许 Linux 通过 `ui-cua` 检查，并在 `cua-runtime` 分组中、`cua-windows` 之后加入配置为 `agentPreset: ptc` 的 `cua-linux` 行；30 秒截图超时与 `saveScreenCaptureAuthorization: false` 来自插件默认值。插件不再注册独立的 Linux 技能，也不包含虚拟屏模块。电脑操作默认关闭，需在“插件”→“内置插件设置”中启用“自动电脑操作”。
+- `package/common/cua-linux.mjs`（使用 `src/cua-linux-patch.mjs` 中的共享组合辅助函数、`src/cua-linux-permissions-patch.mjs` 中的权限 schema 补丁与 `src/cua-linux-ui-patch.mjs` 中的客户端界面补丁；Nix 打包器的 `src/desktop-cua-linux.mjs` 应用相同集成）：按 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 `src/cua-linux/` 包布局构建外部插件。Cargo 把 `dsh-cua-atspi` 与 `dsh-cua-ui` helper 直接编译到插件的 `bin/`；工作区的 TypeScript 编译器生成插件的 `lib/`，包括 `index.js`、`guidance.js` 与 `native-runtime.js`。插件以 `@mooling0602/dsh-cua-linux` 名称连同本地化资源安装，并解析 payload 中唯一的共享 `@deepseek-ai/dsh-cua` 实例。构建会拒绝共享 CUA 依赖与已安装 provider 版本不匹配的插件 pin。共享 CUA 提供方只做两处小适配：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host 端的判别联合以及生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 增加 Linux 状态卡片、Linux 专用权限说明、八种客户端语言的 Linux 就绪与设置文案，并把插件的 `saveScreenCaptureAuthorization` 设置显示为「偏好设置」开关，写入 `cua-linux` 配置条目。开关的标题和说明来自插件全部八份 locale（`en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt`）；缺少任一语言的文案会使补丁失败。构建副本把该配置字段标记为 volatile，在生成原生启动配置时读取其当前值，并适配插件的安装检查。应用授权、操作参数 schema 与原生协议保持上游原样。打包允许 Linux 通过 `ui-cua` 检查，并在 `cua-runtime` 分组中、`cua-windows` 之后加入配置为 `agentPreset: ptc` 的 `cua-linux` 行；30 秒截图超时与 `saveScreenCaptureAuthorization: false` 来自插件默认值。插件不再注册独立的 Linux 技能，也不包含虚拟屏模块。DSH 默认启用内置的「自动电脑操作」插件。
 
 当上游包布局或 bundle 补丁锚点不再匹配补丁脚本时构建会失败，因此上游升级不会悄悄丢失某个行为。
 
 aarch64 的 payload 使用 sharp 的 WebAssembly 后端（`@img/sharp-wasm32`），而不是原生 libvips 插件。原生后端内嵌的 GLib 在 Linux 上会与 Electron 的 GLib 冲突；上游在 x64 上用原生的 `@janhapke/sharp-electron` 分支解决，但该分支没有 arm64 构建。因此 `package/common/linux-target-patch.mjs` 在上游准备运行时阶段排除 arm64 原生后端并安装固定版本的 WebAssembly 包，上游自己的运行时冒烟测试会在打包前通过它们完成一次图像往返。若上游补丁锚点或 sharp 固定版本变化，补丁会明确失败。
-
-## 升级
-
-`package/common/version.json` 固定上游 revision、源码包校验和、构建宿主的 Node.js 版本、pnpm 版本以及后端的 revision 与归档校验和。升级时修改该文件后重新构建；补丁锚点移动时构建会明确失败。用各自的更新脚本同步 `package/nix/git` 与 `package/nix/npm` 的固定值。在 `package/nix/desktop/package.nix` 中固定同一份 Linux 驱动提交，并使用解包后的源码哈希。插件依赖的共享 CUA 版本必须与 DSH 内置版本完全一致。

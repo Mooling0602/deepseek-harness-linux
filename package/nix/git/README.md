@@ -1,6 +1,6 @@
 # deepseek-harness-git
 
-> English · [中文（简体）](README_zh_CN.md)
+English · [简体中文](README_zh_CN.md) · [Nix guide](../README.md)
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) — the `dsh`
 agent harness and CLI — built **from source** at upstream git release tags.
@@ -9,6 +9,8 @@ tracks the `dsh-v*` tags, so it can ship pre-releases that never reach npm
 (e.g. `0.1.2-alpha.1`).
 
 Current version: 0.4.0-rc.1.
+
+From the repository root, run `nix run .#deepseek-harness-git -- --help`. This CLI does not require Electron. For the graphical app, see [Desktop](../desktop/README.md).
 
 Nix reads `pnpm-deps.json` and uses `mitm-cache.fetch` to prepare the tarball cache without running a YAML converter during evaluation. The `iplConfigHook` from `importPnpmLock.nix` lets the pinned pnpm install through a local replay proxy using the original lockfile in the upstream source tree. The build then runs `pnpm run build:official` (tsc + tsdown for the workspace libraries, vite for the web frontend).
 

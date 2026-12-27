@@ -1,13 +1,15 @@
 # deepseek-harness-git
 
-> [English](README.md) · 中文（简体）
+[English](README.md) · 简体中文 · [Nix 指南](../README_zh_CN.md)
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 `dsh`
 agent 框架与 CLI，从上游 git 发布标签**源码构建**。与
-[npm 版](../npm)（npm tarball）不同，本包追踪 `dsh-v*`
+[npm 版](../npm/README_zh_CN.md)（npm tarball）不同，本包追踪 `dsh-v*`
 标签，因此可以提供未发布到 npm 的预发布版（如 `0.1.2-alpha.1`）。
 
 当前版本：0.4.0-rc.1。
+
+在仓库根目录执行 `nix run .#deepseek-harness-git -- --help`。此 CLI 不需要 Electron；图形界面请使用[桌面版](../desktop/README_zh_CN.md)。
 
 Nix 读取 `pnpm-deps.json`，通过 `mitm-cache.fetch` 准备逐包 tarball 缓存，无需在求值时运行 YAML 转换工具。`importPnpmLock.nix` 提供的 `iplConfigHook` 让固定版本的 pnpm 使用上游源码树里的原始锁文件，通过本地重放代理安装依赖。随后执行 `pnpm run build:official`（工作区库走 tsc + tsdown，Web 前端走 vite）。
 
@@ -64,4 +66,4 @@ profile-resolution 引导模块，而引导模块访问内部加载器时没有 
 
 脚本会解析标签及其提交、预取 `srcHash`，并在上游升级 `packageManager` 时刷新固定的 pnpm 版本。更新时需要 `yq-go` v4，从同一份源码包的 `pnpm-lock.yaml` 中提取远程依赖信息，生成 `pnpm-deps.json`。这个索引保留完整性哈希和显式 tarball 地址，无需再保存整份锁文件。请将索引与 `hashes.json` 一起提交；如需为当前版本重新生成索引，运行 `./update.sh --force <版本>`。
 
-它也会同步 [`../desktop`](../desktop) 中标明当前版本的行，但不会改写补丁锚点最后一次核对时的 bundle 版本，也不会改写 sharp 注释中实测的 Electron、Node 和 libvips 版本。原因见该包 README。
+脚本也会同步[桌面版文档](../desktop/README_zh_CN.md)中标明当前版本的行，但不会改写补丁锚点最后一次核对时的 bundle 版本，也不会改写 sharp 注释中实测的 Electron、Node 和 libvips 版本。

@@ -1,44 +1,51 @@
-# deepseek-harness-linux
+# DeepSeek Harness for Linux
 
-A community package project for DeepSeek Harness desktop. For nix, npm and source code package are also provided.
+English · [简体中文](README_zh_CN.md) · [Releases](https://github.com/Mooling0602/deepseek-harness-linux/releases) · [Changelog](CHANGELOG.md)
 
-## Patches
+Community builds of the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop app for **x86_64** and **aarch64** Linux. This project is not affiliated with DeepSeek. The [Nix flake](package/nix/README.md) also packages the standalone `dsh` CLI from source and from npm.
 
-Patches in `src/` will add fixes and features especially for Linux for DeepSeek Harness desktop client.
+## Install the desktop app
 
-Here are applied patches:
+Run `uname -m` to check your architecture. In [Releases](https://github.com/Mooling0602/deepseek-harness-linux/releases), download **one** matching asset, not GitHub's source archive. For example, `0.4.0-rc.1-2` is Linux build 2 of upstream `0.4.0-rc.1`. The app still reports the upstream version.
 
-- Wayland compositor appearence improvements, including background blur, menu bar hide.
-- I18n right click menu (for Chinese users)
-- Disable update module for some packaging system
-- Linux backend for the built-in Computer use plugin (use [@mooling0602/dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux))
+From the download directory, set the filename prefix for your release, then run **only the command for your format**:
 
-## Distro packaging
-
-Packaging code for non-Nix distributions is in `package/<format>`. All formats share one portable payload, built from the pinned upstream source by `package/common/build-app.sh`; each format then packs it natively:
-
-- deb (`package/deb`, `dpkg-deb`)
-- rpm (`package/rpm`, `rpmbuild`)
-- pacman (`package/pacman`, `*.pkg.tar.zst`)
-- AppImage (`package/appimage`)
-- tarball (`package/tarball`, `*.tar.zst` with `install.sh`)
-- nix (flake at the repository root)
-
-```console
-package/common/build-app.sh   # once
-package/deb/build.sh          # then per format
+```sh
+pkg="deepseek-harness-0.4.0-rc.1-2-linux-$(uname -m)"
 ```
 
-Both x86_64 and aarch64 are supported. The `.github/workflows/packages.yml` workflow builds each payload natively on the matching GitHub-hosted architecture, runs the deb and rpm builds inside Debian and Fedora containers, and builds the Arch package on the matching runner using libarchive and zstd. It runs on pushes to `main` except when the head commit uses a no-build type documented in the packaging README, and manual dispatch always builds; skipped pushes no longer cancel another build. A `release: v<version>` commit on `main` is validated by `.github/workflows/release.yml`, which waits for that commit's CI runs, collects the successfully produced final packages, creates the annotated tag and publishes the GitHub Release from the matching CHANGELOG section. Manual release dispatch only repairs missing assets and never rebuilds or overwrites an existing Release. See [the packaging README](package/README.md) and [the release conventions](AGENTS.md).
+| System | Asset | Command |
+| --- | --- | --- |
+| Debian / Ubuntu | `.deb` | `sudo apt install "./$pkg.deb"` |
+| Fedora | `.rpm` | `sudo dnf install "./$pkg.rpm"` |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U "./$pkg.pkg.tar.zst"` |
+| Run without installing | `.AppImage` | `chmod +x "./$pkg.AppImage" && "./$pkg.AppImage"` |
+| Custom install location | `.tar.zst` | `tar --zstd -xf "$pkg.tar.zst"` then follow the [tarball instructions](package/README.md#tarball) |
 
-## Nix
+After a native package install, open **DeepSeek Harness** from your application menu or run `deepseek-harness` as your normal user. To upgrade, install the newer file with the same package manager. The AppImage runs directly; replace the file to upgrade. See [runtime requirements and removal](package/README.md) for other formats.
 
-The flake lives at the repository root; the package expressions it exposes are in `package/nix`:
+## Run with Nix
 
-```console
-nix build .#deepseek-harness-desktop
+With `nix-command` and `flakes` enabled, run the desktop app without cloning the repository or installing it into your profile:
+
+```sh
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
 ```
 
-It provides the CLI built from the upstream tag tarball (`deepseek-harness-git`), the npm-tarball variant (`deepseek-harness`) and the Linux desktop application (`deepseek-harness-desktop`). See [its README](package/nix/README.md).
+For the **CLI** instead, run `dsh` from the same source build the desktop app uses:
 
-The `.github/workflows/nix.yml` workflow builds all three packages natively on x86_64 and aarch64 runners, so their build-time install checks and guards run in CI. It uses the same push filters as the distro workflow and can also be dispatched manually.
+```sh
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git -- --help
+```
+
+The flake offers an [optional public Cachix cache](package/nix/README.md#optional-binary-cache). Accept the cache settings only if you trust the operator. See the [Nix guide](package/nix/README.md) for the npm CLI, `nix shell`, profile installs, NixOS and local builds.
+
+## Linux desktop settings
+
+- **Missing title bar or menu?** The app hides its title bar on known tiling desktops and hides the menu bar by default. Fully quit the app, then run `DSH_DESKTOP_TITLEBAR=show DSH_DESKTOP_HIDE_MENUBAR=0 deepseek-harness` to show both. The title bar also accepts `auto` (default) and `hide`.
+- **Window blur** depends on your compositor. The [desktop guide](package/nix/desktop/README.md#window-glass) explains transparency, blur rules and localized menus.
+- **Computer use** is a built-in DSH plugin enabled by default. It operates on your current desktop, not a virtual screen. You still control which apps it can access and which monitor you share. See [Computer use on Linux](package/nix/desktop/README.md#computer-use-on-linux).
+
+## Build and maintain
+
+Start with [distribution builds](package/README.md#build-from-source) or [Nix builds](package/nix/README.md#build-from-a-checkout). For dependency updates, CI and release repairs, see the [maintainer guide](package/MAINTENANCE.md).

@@ -1,41 +1,83 @@
 # Nix 上的 DeepSeek Harness
 
-> [English](README.md) · 简体中文
+[English](README.md) · 简体中文 · [项目首页](../../README_zh_CN.md) · [发行版软件包](../README_zh_CN.md)
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 Nix 打包。这些包应用的 Linux 补丁位于 [`src/`](../../src)；本目录存放 Nix 表达式、被 pin 的清单以及构建期校验脚本。
+[本仓库的 flake](../../flake.nix) 支持 `x86_64-linux` 和 `aarch64-linux`，不要求使用 NixOS。请在 Nix 中启用 `nix-command` 和 `flakes`。如果只想临时启用，可将 `nix run` 换成 `nix --extra-experimental-features 'nix-command flakes' run`。
 
-## 包
+## 选择软件包
 
-| 属性 | 目录 | 构建内容 |
-|---|---|---|
-| `deepseek-harness` | [`npm/`](npm) | 从官方 npm tarball 装配的 `dsh`，通过被 pin 的 `package-lock.json` 解析依赖 |
-| `deepseek-harness-git` | [`git/`](git) | 从上游 `dsh-v*` 标签 tarball 构建的 `dsh`，用从上游锁文件提取的 `pnpm-deps.json` 解析依赖；桌面包复用它 |
-| `deepseek-harness-desktop` | [`desktop/`](desktop) | 从上游 `apps/desktop` 装配的 Linux Electron 桌面应用（`x86_64-linux` 与 `aarch64-linux`） |
+| Flake 属性与构建说明 | 启动命令 | 用途 |
+| --- | --- | --- |
+| [`deepseek-harness-desktop`](desktop/README_zh_CN.md) | `deepseek-harness` | Electron 桌面版，包含 Linux 自动电脑操作后端 |
+| [`deepseek-harness-git`](git/README_zh_CN.md) | `dsh` | 从固定的上游发布标签构建的 CLI，桌面版也使用它 |
+| [`deepseek-harness`](npm/README_zh_CN.md) | `dsh` | 从官方 npm 压缩包构建的 CLI |
 
-每个目录都有自己的 README 说明设计：构建做了什么、守住了哪条不变量、为什么。若你是为打包好的应用而来，先看 [`desktop`](desktop/README_zh_CN.md)。
+本 flake 没有默认包，必须在 `#` 后写**属性名**，而不是启动命令。桌面版在内部使用 Git 版 CLI，不会将 `dsh` 加入 `PATH`。需要时可另装**一种** CLI，两种 CLI 都提供 `bin/dsh`，不建议同时安装。
 
-## 用法
+## 免安装运行
 
-仓库根目录的 flake 暴露这些包，因此在检出中直接构建：
+按需选择下面的一条命令。示例使用不带 `v` 前缀的[发布标签](https://github.com/Mooling0602/deepseek-harness-linux/releases)，去掉 `/0.4.0-rc.1-2` 则跟随默认分支。Nix 可以[下载缓存](#可选的二进制缓存)，未命中时会在本地构建。
 
-```console
+```sh
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git -- --version
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness -- --version
+```
+
+`--` 后面的参数会传给 `dsh`。把 `--version` 换成 `--help` 可以查看可用选项。若想在同一临时环境中连续执行多条命令：
+
+```sh
+nix shell github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git
+dsh --help
+exit
+```
+
+## 安装到个人环境
+
+```sh
+nix profile add github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
+nix profile list
+deepseek-harness
+```
+
+旧版 Nix 使用 `nix profile install`，而非 `nix profile add`。卸载时将 `nix profile remove NAME` 中的 `NAME` 换成 `nix profile list` 显示的条目名称。切换发布标签时，先移除旧条目，再添加新标签对应的包。如果安装时跟随分支，用 `nix profile upgrade NAME` 更新。
+
+## 从本地仓库构建
+
+在仓库根目录中，`.` 表示本地 flake。`nix run` 会直接运行程序，`nix build` 则留下可重复使用的 `result` 符号链接：
+
+```sh
+nix run .#deepseek-harness-git -- --version
 nix build .#deepseek-harness-desktop
 ./result/bin/deepseek-harness
 ```
 
-在其他 flake 中：
+要构建 CLI，运行 `nix build .#deepseek-harness-git` 或 `nix build .#deepseek-harness`，再执行 `./result/bin/dsh --version`。不用 flake 时，可以给[软件包集合](default.nix)传入 `pkgs`。构建源码版或桌面版需自行加入 [importPnpmLock.nix](https://tangled.org/scrumplex.net/importPnpmLock.nix) 的 overlay。
+
+## NixOS 与 Home Manager
+
+在自己的 flake 中添加以下输入：
 
 ```nix
-inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux";
+inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2";
 ```
 
-然后在 NixOS 配置里使用 `inputs.deepseek-harness-linux.packages.${pkgs.system}.deepseek-harness-desktop`（或 `-git`、或 npm 版）。
+在 `outputs = inputs@{ ... }: ...` 中给 `nixosSystem` 传入 `specialArgs = { inherit inputs; };`。然后在 NixOS 模块中使用：
 
-`default.nix` 提供同样的属性供非 flake 方式使用（`nix-build ./default.nix -A deepseek-harness-git`），但它要求 `pkgs` 中已有 [importPnpmLock.nix](https://tangled.org/scrumplex.net/importPnpmLock.nix) 的 overlay——flake 会自动接上，`nix-build` 不会。
+```nix
+{ inputs, pkgs, ... }:
+let
+  dsh = inputs.deepseek-harness-linux.packages.${pkgs.system};
+in {
+  environment.systemPackages = [ dsh.deepseek-harness-desktop dsh.deepseek-harness-git ];
+}
+```
+
+使用 Home Manager 时，通过 `extraSpecialArgs` 传入 `inputs`，并改用 `home.packages`。固定标签的用户升级时需要修改输入 URL 中的标签并重新构建配置。跟随分支的用户则在自己的配置仓库中运行 `nix flake update deepseek-harness-linux` 后重新构建。
 
 ## 可选的二进制缓存
 
-公开的 `mooling` Cachix 缓存为两种 Linux 架构提供桌面版和 Git 版 CLI 的发布构建，不包含 npm 版 CLI。直接使用本仓库的 flake 时，请仅在信任缓存维护者的前提下接受缓存配置。将它作为其他 flake 的输入时，Nix 不会继承输入的 `nixConfig`。在 NixOS 上，可以先将以下内容加入系统配置并使其生效，再安装软件包：
+公开的 `mooling` Cachix 缓存为两种架构提供桌面版和 Git 版 CLI 的发布构建，不包含 npm 版 CLI。下载无需令牌。每个架构仅最近一次成功固定的版本受保护，旧版本可能被回收。直接使用本仓库的 flake 时，请仅在信任缓存维护者时接受缓存配置。如果 Nix 守护进程忽略了不受信任的缓存地址，请让管理员在系统层配置。其他 flake 不会继承输入的 `nixConfig`。在 NixOS 上，建议**先**应用以下系统配置，再安装软件包：
 
 ```nix
 nix.settings = {
@@ -50,16 +92,6 @@ nix.settings = {
 
 CI 使用锁定的 `nixos-unstable` 快照，不会在每次构建时追踪频道最新提交。命中缓存可以免去应用本身的构建，但与系统现有路径不同的运行时依赖仍需下载。三个包在求值时都不需要导入派生结果（IFD）。CI 接受 flake 的 `allow-import-from-derivation = false` 配置，若引入求值时读取构建产物的操作，构建就会失败。
 
-## CI
+## 维护
 
-`.github/workflows/nix.yml` 工作流会在原生 x86_64 与 aarch64 runner 上用 `nix build` 构建全部三个包。它沿用发行版工作流的推送过滤规则，并支持手动触发。两个 CLI 包会运行安装检查中的版本探针，桌面包会在构建期间运行锚点、身份与运行时校验。
-
-所有构建都可同时读取公开缓存和 GitHub Actions 的 Nix Store 缓存。只有推送到本仓库 `main`、通过校验且仍位于分支顶端的 `release: v<version>` 提交才能发布缓存。请将有权写入 `mooling` 的令牌配置为 Actions 密钥 `CACHIX_AUTH_TOKEN`。每个架构的任务都会检查桌面版的运行时闭包包含 Git 版 CLI 且不含 npm 版 CLI，发布时只上传这一闭包。缺少令牌或上传失败时会给出警告，不影响构建结果。
-
-普通提交和手动构建可在 Actions 运行摘要的 **Cachix upload estimate** 中查看预计上传量。CI 匿名查询 `mooling` 中缺失的桌面闭包路径，只在本地用 zstd 级别 2 压缩缺失的 NAR。摘要按架构列出结果，合计时共享的 Store Path 只计一次。这个数值估算的是查询时需要新增的上传量，不是实际计费占用或剩余配额。估算失败不影响构建，也不会按零计算。这些构建不会向 Cachix 上传数据或修改 Pin。
-
-上传成功后，CI 用 `--keep-revisions 1` 更新 `deepseek-harness-desktop-x86_64-linux` 或 `deepseek-harness-desktop-aarch64-linux`。每个 Pin 只保护对应架构最近一次成功固定的闭包。旧路径可由 [Cachix 自动回收](https://docs.cachix.org/garbage-collection)，不会立即删除，CI 也不会清空共享缓存。
-
-## 更新
-
-每个包都有 `update.sh`，用于解析新的上游版本并改写自己的 pin：`git/update.sh` 还会同步桌面包 README 顶部的版本行，因为桌面包从 `git/hashes.json` 读取 `version` 与 `pnpmVersion`，而不是自己再写一遍。桌面包中的补丁锚点与测量注释被故意排除在外——它们记录的是人工复核的证据，更新脚本只动 pin。
+源码更新、CI 检查、上传量估算和 Cachix 固定策略见[维护指南（英文）](../MAINTENANCE.md)。

@@ -1,11 +1,13 @@
 # deepseek-harness
 
-> English · [中文（简体）](README_zh_CN.md)
+[English](README.md) · 简体中文 · [Nix 指南](../README_zh_CN.md)
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 `dsh`
 agent 框架与 CLI，以官方 npm tarball 打包，并使用固定的依赖锁文件。
 
 当前版本：0.4.0-rc.1。
+
+在仓库根目录执行 `nix run .#deepseek-harness -- --help`。希望使用预构建包时，可选择[源码版 CLI](../git/README_zh_CN.md) 并配置[二进制缓存](../README_zh_CN.md#可选的二进制缓存)。
 
 本包通过 `buildNpmPackage` 构建：拉取 `@deepseek-ai/dsh` tarball，注入随附的
 `package-lock.json`，最终生成 `dsh` 启动器。安装后的 `dsh` 入口包装了

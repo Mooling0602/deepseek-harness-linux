@@ -34,90 +34,22 @@ esac
 
 archive=$(release_artifact_name "$arch_label" tar.zst)
 name=${archive%.tar.zst}
-tree=$work/tarball/$name
-rm -rf "$tree"
-mkdir -p "$tree" "$out"
+mkdir -p "$work/tarball" "$out"
+stage=$(mktemp -d "$work/tarball/build.XXXXXXXX")
+trap 'rm -rf -- "${stage:?}"' EXIT
+tree=$stage/$name
+mkdir "$tree"
 cp -a "$app" "$tree/app"
 
-cat > "$tree/install.sh" <<'INSTALL'
+install -m 644 "$here/installer.py" "$tree/installer.py"
+for action in install uninstall; do
+  cat > "$tree/$action.sh" <<SCRIPT
 #!/bin/sh
-# Install DeepSeek Harness for all users. Run as root.
-#   ./install.sh                install under /opt/deepseek-harness
-#   PREFIX=... ./install.sh     install under another prefix
 set -eu
-
-here=$(cd "$(dirname "$0")" && pwd)
-prefix=${PREFIX:-/opt/deepseek-harness}
-case "$prefix" in
-  /*) ;;
-  *) echo "install.sh: PREFIX must be an absolute path" >&2; exit 1 ;;
-esac
-if [ "$prefix" = /opt/deepseek-harness ]; then
-  bindir=/usr/local/bin
-  datadir=/usr/local/share
-else
-  bindir=$prefix/bin
-  datadir=$prefix/share
-fi
-binary=$prefix/deepseek-harness
-
-if [ "$(id -u)" -ne 0 ] && [ "$bindir" = /usr/local/bin ]; then
-  echo "install.sh: installing under /opt needs root; run with sudo, or set PREFIX" >&2
-  exit 1
-fi
-
-mkdir -p "$prefix" "$bindir"
-cp -a "$here/app/." "$prefix/"
-if [ "$(id -u)" -eq 0 ]; then
-  chown root:root "$prefix/chrome-sandbox" 2>/dev/null || true
-fi
-chmod 4755 "$prefix/chrome-sandbox" 2>/dev/null || true
-
-ln -sf "$binary" "$bindir/deepseek-harness"
-
-if [ -f "$here/deepseek-harness.desktop" ]; then
-  desktop=$datadir/applications/deepseek-harness.desktop
-  mkdir -p "$datadir/applications"
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-      Exec=*) printf 'Exec="%s" %%U\n' "$binary" ;;
-      *) printf '%s\n' "$line" ;;
-    esac
-  done < "$here/deepseek-harness.desktop" > "$desktop"
-  chmod 644 "$desktop"
-fi
-if [ -f "$here/deepseek-harness.png" ]; then
-  install -D -m 644 "$here/deepseek-harness.png" "$datadir/icons/hicolor/512x512/apps/deepseek-harness.png"
-fi
-
-echo "installed $prefix/deepseek-harness"
-INSTALL
-chmod 755 "$tree/install.sh"
-
-cat > "$tree/uninstall.sh" <<'UNINSTALL'
-#!/bin/sh
-# Remove an installation created by install.sh.
-set -eu
-
-prefix=${PREFIX:-/opt/deepseek-harness}
-case "$prefix" in
-  /*) ;;
-  *) echo "uninstall.sh: PREFIX must be an absolute path" >&2; exit 1 ;;
-esac
-if [ "$prefix" = /opt/deepseek-harness ]; then
-  bindir=/usr/local/bin
-  datadir=/usr/local/share
-else
-  bindir=$prefix/bin
-  datadir=$prefix/share
-fi
-rm -rf "$prefix"
-rm -f "$bindir/deepseek-harness"
-rm -f "$datadir/applications/deepseek-harness.desktop"
-rm -f "$datadir/icons/hicolor/512x512/apps/deepseek-harness.png"
-echo "removed $prefix"
-UNINSTALL
-chmod 755 "$tree/uninstall.sh"
+exec python3 -I -B "\$(dirname -- "\$0")/installer.py" $action "\$@"
+SCRIPT
+  chmod 755 "$tree/$action.sh"
+done
 
 cat > "$tree/deepseek-harness.desktop" <<'ENTRY'
 [Desktop Entry]
@@ -141,17 +73,30 @@ fi
 cat > "$tree/README.txt" <<README
 DeepSeek Harness $version for Linux $arch_label
 
-Install:    sudo ./install.sh
-Custom:     PREFIX=/absolute/path ./install.sh
-Remove:     sudo ./uninstall.sh (or PREFIX=/absolute/path ./uninstall.sh)
-Run:        deepseek-harness
+Keep this extracted directory for removal. Both scripts require Python 3.8+ on the host. Quit the app before upgrading or removing it.
 
-The application in app/ is self-contained: Electron and the Node.js, pnpm and
-Python runtimes the dsh Host uses are all bundled, so the only host
-requirements are the usual Electron X11/Wayland libraries.
+Per user:   PREFIX="\$HOME/.local" ./install.sh
+Run:        "\$HOME/.local/bin/deepseek-harness"
+Remove:     PREFIX="\$HOME/.local" ./uninstall.sh
+
+System:     sudo ./install.sh
+Run:        deepseek-harness
+Remove:     sudo ./uninstall.sh
+
+The default install uses /opt/deepseek-harness and /usr/local. Do not mix it with a native package. A custom absolute PREFIX uses lib/deepseek-harness, bin and share below that prefix.
+
+Updating from a previous tarball:
+1. Quit the old app and open a terminal in the newly extracted directory.
+2. If the old executable has a .install-manifest next to it, repeat the original install command above with the same user and PREFIX. No uninstall is needed.
+3. If there is no manifest (including release 0.4.0-rc.1-1), do NOT run the old uninstaller: it deletes the entire prefix. Leave the old copy in place and use a fresh location without sudo:
+
+   PREFIX="\$HOME/.local/opt/dsh-tarball" ./install.sh && "\$HOME/.local/opt/dsh-tarball/bin/deepseek-harness"
+
+Use this full launcher path instead of an old shortcut. Repeat that command in the next archive to upgrade this copy. For other layouts see https://github.com/Mooling0602/deepseek-harness-linux/blob/main/package/README.md#updating-a-tarball
+
+The application bundles Electron, Node.js, pnpm and Python. It still needs a graphical desktop and Electron's system libraries.
 README
 
-archive=$out/$archive
-rm -f "$archive"
-tar --zstd -cf "$archive" -C "$work/tarball" "$name"
-echo "tarball: $archive"
+tar --zstd -cf "$stage/$archive" -C "$stage" "$name"
+mv -fT -- "$stage/$archive" "$out/$archive"
+echo "tarball: $out/$archive"

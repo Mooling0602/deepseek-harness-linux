@@ -15,6 +15,46 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
+## 0.4.0-rc.1-2
+
+This Linux packaging update fixes unsafe tarball removal and expands the [installation and Nix guides](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/README.md). The bundled DeepSeek Harness version is still `0.4.0-rc.1`.
+
+本次 Linux 打包更新修复了压缩包卸载时可能误删其他文件的问题，并补充了[安装与 Nix 使用指南](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/README_zh_CN.md)。内置 DeepSeek Harness 版本仍为 `0.4.0-rc.1`。
+
+### Updating the Linux tarball (`.tar.zst`)
+
+The new uninstaller removes only unchanged files listed in its installation manifest. This change does not update previously downloaded scripts. It does not affect native packages, AppImage or Nix.
+
+**Updating from `0.4.0-rc.1-1` or another tarball without a manifest?** Do not run the old `uninstall.sh`: it deletes the entire installation directory, including unrelated files. Follow these steps instead:
+
+1. Quit the app, including the tray icon. Download the new `.tar.zst` for your CPU (not `.pkg.tar.zst`) and extract it into a fresh directory.
+2. Open a terminal in the **new** directory containing `install.sh` and `installer.py`. With Python 3.8+ installed, run the following without `sudo`. This installs a separate copy for your user and launches it only if installation succeeds:
+
+```sh
+test -f ./installer.py &&
+  PREFIX="$HOME/.local/opt/dsh-tarball" ./install.sh &&
+  "$HOME/.local/opt/dsh-tarball/bin/deepseek-harness"
+```
+
+3. Use that full launcher path; existing shortcuts may still start the old copy. For future updates, repeat the command from the next archive. To keep your original install location or update an installation that already has a manifest, see the [upgrade guide](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/README.md#updating-a-tarball).
+
+### 如何更新 Linux 压缩包版（`.tar.zst`）
+
+新版卸载脚本只移除安装清单中未被修改的文件。**已经下载的旧脚本不会自动修复。** 使用 deb、rpm、Arch 软件包、AppImage 或 Nix 的用户无需执行以下步骤。
+
+**从 `0.4.0-rc.1-1` 或其他没有安装清单的压缩包升级时，不要运行旧版 `uninstall.sh`。** 它会删除整个安装目录，包括其中的其他文件。建议先保留旧版，按以下步骤安装新版：
+
+1. 完全退出应用，包括托盘中的后台进程。下载适合当前架构的新版 `.tar.zst`（不是 `.pkg.tar.zst`），解压到新目录，不要覆盖旧目录。
+2. 在**新版**解压目录中找到 `install.sh` 和 `installer.py`，在这里打开终端。确认系统有 Python 3.8 或更高版本后，复制执行以下命令，**不用 sudo**。安装成功后会自动启动新版：
+
+```sh
+test -f ./installer.py &&
+  PREFIX="$HOME/.local/opt/dsh-tarball" ./install.sh &&
+  "$HOME/.local/opt/dsh-tarball/bin/deepseek-harness"
+```
+
+3. 以后用上面最后一行启动，原来的快捷方式可能仍指向旧版。下次升级时，在新的解压目录重复执行这组命令即可。想沿用原安装位置，或已经使用带清单的安装器，请看[压缩包升级指南](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/README_zh_CN.md#更新压缩包版)。
+
 ## 0.4.0-rc.1-1
 
 ### Updates
