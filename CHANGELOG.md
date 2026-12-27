@@ -15,17 +15,21 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
-## Unreleased
+## 0.4.0-rc.1-1
 
 ### Updates
 
 - Updated the Linux desktop packages and all three Nix packages to DeepSeek Harness `0.4.0-rc.1`. The npm CLI now uses Node.js 24 like the source build.
-- Updated the Linux Computer Use plugin and its native helpers to [a7f8175](https://github.com/Mooling0602/dsh-cua-linux/commit/a7f81753cd2f1a9c3dde1ab2213738577b0597e1), matching the shared CUA provider in `0.4.0-rc.1`. The indicator no longer requires a preview font, so the Nix desktop package no longer pulls in Sarasa Gothic.
+- Updated the Linux Computer Use plugin and its native helpers to [a7f8175](https://github.com/Mooling0602/dsh-cua-linux/commit/a7f81753cd2f1a9c3dde1ab2213738577b0597e1). The Nix desktop package now resolves the shared CUA provider’s dependency versions so the plugin can check compatibility with `0.4.0-rc.1` (2911549).
+- Removed the unused preview font and font lookup tools from the CUA driver’s dependencies. Dropping the full Sarasa Gothic family and `fontconfig` tools reduced the x86_64 Nix desktop runtime closure by about 819 MiB (9be0462).
+- Added an [optional Cachix binary cache](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-1/package/nix/README.md#optional-binary-cache) for Desktop and Git CLI releases on x86_64 and aarch64. All three Nix packages now evaluate with import from derivation (IFD) disabled (9be0462).
 
 **中文：**
 
 - Linux 桌面包和三个 Nix 包均更新至 DeepSeek Harness `0.4.0-rc.1`。npm 版 CLI 与源码版统一使用 Node.js 24。
-- Linux 电脑操作插件及其原生辅助程序更新至 [a7f8175](https://github.com/Mooling0602/dsh-cua-linux/commit/a7f81753cd2f1a9c3dde1ab2213738577b0597e1)，与 `0.4.0-rc.1` 内置的共享 CUA 提供方版本一致。指示器不再需要预览字体，Nix 桌面包也不再拉取整套更纱黑体。
+- Linux 电脑操作插件及其原生辅助程序更新至 [a7f8175](https://github.com/Mooling0602/dsh-cua-linux/commit/a7f81753cd2f1a9c3dde1ab2213738577b0597e1)。Nix 桌面包现在会解析共享 CUA 提供方的依赖版本，让插件能正确检查与 `0.4.0-rc.1` 的兼容性（2911549）。
+- 移除 CUA 驱动不再使用的预览字体和字体查找工具。去掉整套更纱黑体和 `fontconfig` 命令行工具后，x86_64 上的 Nix 桌面包运行时闭包缩小约 819 MiB（9be0462）。
+- 为 x86_64 和 aarch64 上的 Nix 桌面版与 Git 版 CLI 发布构建提供[可选的 Cachix 二进制缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-1/package/nix/README_zh_CN.md#可选的二进制缓存)。三个 Nix 包均可在禁用导入派生结果（IFD）的情况下求值（9be0462）。
 
 ## 0.4.0-alpha.2-1
 
