@@ -32,12 +32,14 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [runtime, tree] = process.argv.slice(2)
-if (runtime === undefined || tree === undefined) {
-  throw new Error('usage: desktop-runtime-anchor.mjs <runtime-root> <dsh-tree>')
+// The shared CUA copy also needs packed ranges, but is not a CLI anchor.
+const [target, path] = process.argv.slice(2)
+if (target === undefined || path === undefined) {
+  throw new Error('usage: desktop-runtime-anchor.mjs <runtime-root> <dsh-tree> | --pack-manifest <package.json>')
 }
 
-const anchor = join(runtime, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
+const packOnly = target === '--pack-manifest'
+const anchor = packOnly ? path : join(target, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
 const manifest = JSON.parse(readFileSync(anchor, 'utf8'))
 // Every dependency field pnpm pack rewrites. The source-checkout detection only
 // reads `dependencies`, but a published manifest carries no workspace: range in
@@ -47,7 +49,9 @@ const fields = ['dependencies', 'devDependencies', 'optionalDependencies', 'peer
 function resolvedVersion(name) {
   const path = join(dirname(anchor), 'node_modules', name, 'package.json')
   try {
-    return JSON.parse(readFileSync(path, 'utf8')).version
+    const { version } = JSON.parse(readFileSync(path, 'utf8'))
+    assert.ok(typeof version === 'string' && version.length > 0, 'missing version')
+    return version
   } catch (error) {
     // The copy links every dependency it declares, so an unreadable manifest
     // means this guard's assumption about the tree no longer holds.
@@ -78,16 +82,20 @@ const leftovers = fields.flatMap(field => Object.entries(manifest[field] ?? {})
   .map(([name]) => `${field}:${name}`))
 assert.deepEqual(leftovers, [], `desktop runtime: workspace ranges survive in ${anchor}`)
 
-const { officialBundleInstallTarget } = await import(
-  pathToFileURL(join(tree, 'packages/boot/plugin-manager/lib/types/official-install-target.js')).href
-)
-const { ON_DEMAND_BUNDLES } = await import(
-  pathToFileURL(join(tree, 'packages/util/official-bundles/lib/index.js')).href
-)
-for (const name of ON_DEMAND_BUNDLES) {
-  assert.deepEqual(officialBundleInstallTarget(name, anchor, manifest.version),
-    { spec: `${name}@${manifest.version}`, version: manifest.version },
-    `desktop runtime: ${name} is not offered at its registry target`)
+if (packOnly) {
+  console.log(`desktop: packed ${manifest.name} ${manifest.version} (rewrote ${rewritten} workspace ranges)`)
+} else {
+  const tree = path
+  const { officialBundleInstallTarget } = await import(
+    pathToFileURL(join(tree, 'packages/boot/plugin-manager/lib/types/official-install-target.js')).href
+  )
+  const { ON_DEMAND_BUNDLES } = await import(
+    pathToFileURL(join(tree, 'packages/util/official-bundles/lib/index.js')).href
+  )
+  for (const name of ON_DEMAND_BUNDLES) {
+    assert.deepEqual(officialBundleInstallTarget(name, anchor, manifest.version),
+      { spec: `${name}@${manifest.version}`, version: manifest.version },
+      `desktop runtime: ${name} is not offered at its registry target`)
+  }
+  console.log(`desktop: anchored ${manifest.version} at its registry target (rewrote ${rewritten} workspace ranges); ${ON_DEMAND_BUNDLES.join(', ')}`)
 }
-
-console.log(`desktop: anchored ${manifest.version} at its registry target (rewrote ${rewritten} workspace ranges); ${ON_DEMAND_BUNDLES.join(', ')}`)

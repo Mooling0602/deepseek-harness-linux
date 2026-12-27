@@ -59,11 +59,12 @@ let
   # this source; the provider repository's own Nix definitions are not part of
   # this Desktop build.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/cb84e7f2f78df4f6bbb0f771a9ce9f2d02e46d75";
-    sha256 = "sha256-eBL/6tTcRrxLeaQSP+/FWKEgetzMfJrmQ5WaTh9Fygs=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/44bd41c5a232d862470991c91de5c4d732ff59dd";
+    sha256 = "sha256-4Ai6KqqHBw0uQZM1JWHv2AYoPAK5mZBYrWRfv6rC6vw=";
   };
   cuaUiPatch = ../../../src/cua-linux-ui-patch.mjs;
   cuaPermissionsPatch = ../../../src/cua-linux-permissions-patch.mjs;
+  anchorManifestScript = ./scripts/desktop-runtime-anchor.mjs;
   # The upstream provider is read-only. Copy only its runtime files into a
   # writable store path and keep its pnpm links and sources anchored in the
   # original tree. The shared provider validates Linux permission observations,
@@ -83,9 +84,12 @@ let
       src=${outPath}/packages/computer-use/cua
       mkdir -p "$out"
       cp -r "$src"/{lib,locale,assets,icon.svg,package.json} "$out/"
-      chmod -R u+w "$out/lib"
+      chmod -R u+w "$out/lib" "$out/package.json"
       ln -s "$src/node_modules" "$out/node_modules"
       ln -s "$src/src" "$out/src"
+      # The Linux plugin checks its Schemastery and Cordis ranges against the
+      # packed shared provider, not the source tree's workspace:~ placeholders.
+      ${nodejs_24}/bin/node ${anchorManifestScript} --pack-manifest "$out/package.json"
       ${nodejs_24}/bin/node ${cuaPermissionsPatch} "$out"
       ${nodejs_24}/bin/node ${cuaUiPatch} "$out" ${cuaLinuxSrc}/src/cua-linux/locale
       runHook postInstall
@@ -387,7 +391,7 @@ callPackage ./desktop.nix {
   identityScript = ./scripts/desktop-identity.mjs;
   inspectorWorkerScript = ./scripts/desktop-inspector-worker.mjs;
   pnpmEntryScript = ./scripts/desktop-runtime-pnpm.mjs;
-  anchorManifestScript = ./scripts/desktop-runtime-anchor.mjs;
+  inherit anchorManifestScript;
   hostManifest = "${outPath}/apps/desktop-host/package.json";
   protocolSource = "${outPath}/apps/desktop/src/host-protocol.ts";
   dshTree = outPath;

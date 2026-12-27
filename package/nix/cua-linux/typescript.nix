@@ -26,7 +26,7 @@ stdenvNoCC.mkDerivation rec {
   '';
 
   meta = {
-    description = "TypeScript compiler pinned for DSH 0.4.0-alpha.2 provider builds";
+    description = "TypeScript compiler pinned for the DSH Linux CUA provider";
     license = lib.licenses.asl20;
     mainProgram = "tsc";
   };

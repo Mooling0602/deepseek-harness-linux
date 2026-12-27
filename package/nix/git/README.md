@@ -8,7 +8,7 @@ Unlike [the npm package](../npm) (npm tarball), this package
 tracks the `dsh-v*` tags, so it can ship pre-releases that never reach npm
 (e.g. `0.1.2-alpha.1`).
 
-Current version: 0.4.0-alpha.2.
+Current version: 0.4.0-rc.1.
 
 The build mirrors the upstream release workflow: `importPnpmLock` turns the
 vendored `pnpm-lock.yaml` into a per-package tarball cache that the pinned pnpm

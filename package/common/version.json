@@ -1,9 +1,9 @@
 {
-  "version": "0.4.0-alpha.2",
-  "rev": "22f5e5ba5fe4990824a6d5101e75d752763d9ac0",
-  "srcSha256": "c938a94006d45dfa7502c267df494ceaf8bcdf00364ea203ef6cfcf7dc86c820",
+  "version": "0.4.0-rc.1",
+  "rev": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc",
+  "srcSha256": "6966de8a560b4a34299a17d376fac512cef53f447d32e77ab3465ef38b045cab",
   "pnpmVersion": "11.28.5",
   "nodeVersion": "24.22.3",
-  "cuaRev": "cb84e7f2f78df4f6bbb0f771a9ce9f2d02e46d75",
-  "cuaSha256": "fbcf4edc9b33b3145dca5795be525abd789dd8417dfdab571b9af94916502607"
+  "cuaRev": "44bd41c5a232d862470991c91de5c4d732ff59dd",
+  "cuaSha256": "a7f63adc33b843ae8dd19806079341056ba8cf8bddda9c57493050e8070cd4a8"
 }

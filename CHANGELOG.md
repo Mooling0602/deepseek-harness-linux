@@ -15,6 +15,18 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
+## Unreleased
+
+### Updates
+
+- Updated the Linux desktop packages and all three Nix packages to DeepSeek Harness `0.4.0-rc.1`. The npm CLI now uses Node.js 24 like the source build.
+- Updated the Linux Computer Use plugin and its native helpers to [44bd41c](https://github.com/Mooling0602/dsh-cua-linux/commit/44bd41c5a232d862470991c91de5c4d732ff59dd), matching the shared CUA provider in `0.4.0-rc.1`.
+
+**中文：**
+
+- Linux 桌面包和三个 Nix 包均更新至 DeepSeek Harness `0.4.0-rc.1`。npm 版 CLI 与源码版统一使用 Node.js 24。
+- Linux 电脑操作插件及其原生辅助程序更新至 [44bd41c](https://github.com/Mooling0602/dsh-cua-linux/commit/44bd41c5a232d862470991c91de5c4d732ff59dd)，与 `0.4.0-rc.1` 内置的共享 CUA 提供方版本一致。
+
 ## 0.4.0-alpha.2-1
 
 ### Features

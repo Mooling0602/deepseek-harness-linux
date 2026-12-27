@@ -8,7 +8,7 @@
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
 本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.4.0-alpha.2（跟随 [`deepseek-harness-git`](../git)）。
+当前版本：0.4.0-rc.1（跟随 [`deepseek-harness-git`](../git)）。
 
 ## 这是什么
 
@@ -33,7 +33,9 @@ Linux 提供方通过自己的 `cua-linux` 配置和共享 CUA 客户端的「�
 
 打包从后端的 `src/cua-linux/` 布局构建插件和两个 Rust helper（`dsh-cua-atspi` 与 `dsh-cua-ui`）。插件解析 DSH 已安装的共享 `@deepseek-ai/dsh-cua` 提供方，并要求其共享 CUA 依赖版本与提供方一致。Nix 派生从共享提供方的 pnpm 树链接声明的 peer。共享提供方的可写副本应用两项补丁：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host schema 及其生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 加入 Linux 状态卡片、Linux 专用权限说明、就绪与设置文案，以及绑定到外部插件配置的捕获偏好行，并从插件全部八份 locale 读取标签。应用授权、操作参数 schema、工具代码与原生协议保持上游原样。由于 DSH 设置表单只写入 volatile 字段，`src/cua-linux-settings-patch.mjs` 会在构建副本中把插件的捕获字段标记为 volatile，在原生 `hello` 帧中读取当前值，并适配插件的安装检查。组合补丁允许 Linux 通过 `ui-cua`，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `agentPreset: ptc` 的 `cua-linux` 行。电脑操作默认关闭。
 
-测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;`。它只替换固定的后端归档，不改变 DSH 固定值或 npm-tarball 包。由于 `0.4.0-alpha.2` 尚未发布到 npm，npm-tarball 包仍停留在 `0.3.0-rc.4`。
+在插件安装检查前，`desktop-runtime-anchor.mjs --pack-manifest` 会把共享 CUA 副本清单中的 `workspace:` 声明转换为 `pnpm pack` 发布时使用的版本号或版本范围。安装检查会将插件声明的 Schemastery 和 Cordis 版本范围与该清单逐一比对。原始工作区和依赖链接保持不变。
+
+测试尚未发布的后端时，可向本包传入 `cuaLinuxSource = /绝对路径/dsh-cua-linux;`。它只替换固定的后端归档，不改变 DSH 固定值或 npm-tarball 包。
 
 ## 桌面集成（Linux）
 
@@ -152,7 +154,7 @@ window-rule {
 
 任务栏靠**名字**把窗口和它的图标对上，而这个名字有四种写法必须一致：Wayland 的 `app_id`、X11 的 `WM_CLASS`、`.desktop` 文件名以及该条目里的 `StartupWMClass`。前两者不由本包决定——Electron 从应用清单推导（`packageJson.desktopName`，没有则把 `app.name` 转成短横线小写 slug）。
 
-DSH 0.4.0-alpha.2 在该清单中设置了 `"desktopName": "deepseek-harness.desktop"`，因此 Electron 将 Wayland `app_id` 和 X11 `WM_CLASS` 设为 `deepseek-harness`。安装的 `.desktop` 条目名为 `deepseek-harness.desktop`，`StartupWMClass` 与图标也都使用 `deepseek-harness`。
+DSH 在该清单中设置了 `"desktopName": "deepseek-harness.desktop"`，因此 Electron 将 Wayland `app_id` 和 X11 `WM_CLASS` 设为 `deepseek-harness`。安装的 `.desktop` 条目名为 `deepseek-harness.desktop`，`StartupWMClass` 与图标也都使用 `deepseek-harness`。
 
 `desktop-identity.mjs` 会在构建期用 Electron 自身的算法从随包的应用清单重新推导该 id，并比对文件名、`StartupWMClass` 与 `Icon=`；上游若改变桌面身份，构建会直接失败并同时列出两侧的值，而不是让每个窗口静默失配。
 

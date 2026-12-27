@@ -8,7 +8,7 @@
 repacked for Linux. Upstream ships installers for Windows and macOS only; this
 package produces the equivalent runtime tree for `x86_64-linux` and `aarch64-linux`.
 
-Current version: 0.4.0-alpha.2 (follows [`deepseek-harness-git`](../git)).
+Current version: 0.4.0-rc.1 (follows [`deepseek-harness-git`](../git)).
 
 ## What this is
 
@@ -36,7 +36,9 @@ The Linux provider exposes its capture preference through its own `cua-linux` co
 
 Packaging builds the plugin and both Rust helpers (`dsh-cua-atspi` and `dsh-cua-ui`) from the backend's `src/cua-linux/` layout. The plugin resolves the shared `@deepseek-ai/dsh-cua` provider already installed by DSH; its shared CUA dependency must match that provider version. The Nix derivation links the declared peers from the shared provider's pnpm tree. A writable copy of the shared provider applies two patches: `src/cua-linux-permissions-patch.mjs` adds the Linux permission observation to the host schema and its generated host, remote and client codecs, and `src/cua-linux-ui-patch.mjs` adds the Linux status card, Linux-specific permissions introduction, readiness and setup copy and the capture preference row bound to the external plugin's config, reading its labels from all eight plugin locales. Shared application consent, action schemas, tool code and the native protocol stay upstream. Because DSH settings forms write only volatile fields, `src/cua-linux-settings-patch.mjs` marks the plugin's capture field volatile in the build copy, reads its live value for the native `hello` frame, and adapts the plugin's installation check. The composition patch admits Linux to `ui-cua` and adds the `cua-linux` row to `cua-runtime` after `cua-windows`, with `agentPreset: ptc`. Computer use stays off until enabled.
 
-To test an unpublished backend, pass `cuaLinuxSource = /absolute/path/to/dsh-cua-linux;` to this package. This replaces the pinned backend tarball only; the DSH pins and npm-tarball package are unchanged. The npm-tarball package remains at `0.3.0-rc.4` until `0.4.0-alpha.2` is published to npm.
+Before the plugin's installation check, `desktop-runtime-anchor.mjs --pack-manifest` converts `workspace:` ranges in the shared CUA copy to the versions and ranges that `pnpm pack` would publish. The check compares the plugin's Schemastery and Cordis ranges with that manifest. The original workspace and its dependency links stay unchanged.
+
+To test an unpublished backend, pass `cuaLinuxSource = /absolute/path/to/dsh-cua-linux;` to this package. This replaces the pinned backend tarball only; the DSH pins and npm-tarball package are unchanged.
 
 ## Desktop integration (Linux)
 
@@ -182,7 +184,7 @@ An English session resolves to the `en` table and shows `Edit`/`Undo`/`Copy` and
 
 A window finds its icon in a task bar by name, and the name has four spellings that all have to agree: the Wayland `app_id`, the X11 `WM_CLASS`, the `.desktop` file name, and the entry's `StartupWMClass`. The first two are not this package's to choose — Electron derives them from the application manifest (`packageJson.desktopName`, else a slug of `app.name`).
 
-DSH 0.4.0-alpha.2 sets `"desktopName": "deepseek-harness.desktop"` in that manifest, so Electron uses `deepseek-harness` for the Wayland app id and X11 WM_CLASS. The `.desktop` entry is named `deepseek-harness.desktop`, `StartupWMClass` carries `deepseek-harness`, and the icons are installed under the same name.
+DSH sets `"desktopName": "deepseek-harness.desktop"` in that manifest, so Electron uses `deepseek-harness` for the Wayland app id and X11 WM_CLASS. The `.desktop` entry is named `deepseek-harness.desktop`, `StartupWMClass` carries `deepseek-harness`, and the icons are installed under the same name.
 
 `desktop-identity.mjs` re-derives the id from the shipped manifest with Electron's own algorithm and checks the file name, `StartupWMClass` and `Icon=` against it at build time, so an upstream identity change fails the build and names both sides rather than silently un-matching every window.
 

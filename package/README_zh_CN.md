@@ -58,7 +58,7 @@ AppImage 内置同样的目录树，可随处运行。tarball 解压后包含 `i
 
 电脑操作只服务当前登录桌面。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 portal 截图。Visual 是 best-effort 路径：按标题或应用 ID 匹配新窗口，并在每次驱动连接中截取由用户选择的一个 portal 显示器串流，不能证明应用归属。Visual 激活是后端 best-effort 请求，指针和键盘输入通过全局 best-effort `uinput` 发出；显式系统输入每次调用都需要 `useSystemInput: true`，严格的 AT-SPI 前台核验需要受支持的 X11 EWMH 或 wlroots 后端。插件的 `saveScreenCaptureAuthorization` 选项（默认关闭）会请求 Portal 持久保存该输出选择，并以 Portal 的不透明恢复令牌存储，客户端把它显示为「保存屏幕捕获授权」。提供方按渐进披露方式使用共享的 `computer-use` 技能，不再注册独立的 Linux 技能；详细行为见[插件 README](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
 
-内置 DSH payload 保留字面官方版本，因此 `dsh --version` 仍报告 `0.4.0-alpha.2`。下游版本在下一个 release commit 设为 `<官方客户端版本>-1` 并同步原生包修订字段之前保持 `unreleased`；开发构建使用官方版本作为附件版本回退，不附加下游构建号。
+内置 DSH 保留官方版本，因此 `dsh --version` 报告 `0.4.0-rc.1`。下游版本在下一个 release commit 设为 `<官方客户端版本>-1` 并同步原生包修订字段之前保持 `unreleased`；开发构建使用官方版本作为附件版本回退，不附加下游构建号。
 
 ## Linux 补丁
 
@@ -76,4 +76,4 @@ aarch64 的 payload 使用 sharp 的 WebAssembly 后端（`@img/sharp-wasm32`）
 
 ## 升级
 
-`package/common/version.json` 固定上游 revision、源码包校验和、构建宿主的 Node.js 版本、pnpm 版本以及后端的 revision 与归档校验和。升级时修改该文件后重新构建；补丁锚点移动时构建会明确失败。用各自的更新脚本同步 `package/nix/git` 与 `package/nix/npm` 的固定值，并让 CUA 固定版本及其校验和继续匹配后端的 alpha.2 插件接口。由于 `0.4.0-alpha.2` 尚未发布到 npm，Nix 的 npm-tarball 包仍停留在 `0.3.0-rc.4`；Git 与 Desktop 包已跟随 `0.4.0-alpha.2`。
+`package/common/version.json` 固定上游 revision、源码包校验和、构建宿主的 Node.js 版本、pnpm 版本以及后端的 revision 与归档校验和。升级时修改该文件后重新构建；补丁锚点移动时构建会明确失败。用各自的更新脚本同步 `package/nix/git` 与 `package/nix/npm` 的固定值。在 `package/nix/desktop/package.nix` 中固定同一份 Linux 驱动提交，并使用解包后的源码哈希。插件依赖的共享 CUA 版本必须与 DSH 内置版本完全一致。
