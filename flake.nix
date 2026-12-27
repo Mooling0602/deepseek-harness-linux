@@ -1,6 +1,14 @@
 {
   description = "DeepSeek Harness for Linux: distro packaging and Linux patches";
 
+  nixConfig = {
+    allow-import-from-derivation = false;
+    extra-substituters = [ "https://mooling.cachix.org" ];
+    extra-trusted-public-keys = [
+      "mooling.cachix.org-1:9XeEiZWSaN4ngXeefj2BSjXFNSmbKpfrisiUJrf9A6M="
+    ];
+  };
+
   inputs = {
     # zstd flavored nixexprs tarball, ~10x faster to decompress than .tar.xz.
     # The .tar.xz flavor is discontinued after 2027-12-31.

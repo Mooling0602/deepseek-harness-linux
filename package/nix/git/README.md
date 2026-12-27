@@ -10,15 +10,9 @@ tracks the `dsh-v*` tags, so it can ship pre-releases that never reach npm
 
 Current version: 0.4.0-rc.1.
 
-The build mirrors the upstream release workflow: `importPnpmLock` turns the
-vendored `pnpm-lock.yaml` into a per-package tarball cache that the pinned pnpm
-installs from through a local replay proxy, then `pnpm run build:official`
-(tsc + tsdown for the workspace libraries, vite for the web frontend). Because
-`dsh` resolves its
-~90 workspace packages through pnpm's relative symlinks (and its config trees
-reach into `../../packages/...`), the whole repository layout is installed
-under `$out/lib/deepseek-harness-git` and `bin/dsh` wraps
-`node --expose-internals` against `apps/cli/lib/bin.js`.
+Nix reads `pnpm-deps.json` and uses `mitm-cache.fetch` to prepare the tarball cache without running a YAML converter during evaluation. The `iplConfigHook` from `importPnpmLock.nix` lets the pinned pnpm install through a local replay proxy using the original lockfile in the upstream source tree. The build then runs `pnpm run build:official` (tsc + tsdown for the workspace libraries, vite for the web frontend).
+
+Because `dsh` resolves its ~90 workspace packages through pnpm's relative symlinks (and its config trees reach into `../../packages/...`), the whole repository layout is installed under `$out/lib/deepseek-harness-git` and `bin/dsh` wraps `node --expose-internals` against `apps/cli/lib/bin.js`.
 
 The output is large (~2.3 GB) because the dev toolchain stays in `node_modules`;
 a pruned production-only install would break pnpm's symlink layout guarantees
@@ -75,10 +69,7 @@ To update to a specific tagged version:
 ./update.sh 0.1.2-alpha.1
 ```
 
-The script resolves the tag (and its commit), prefetches `srcHash`, refreshes
-the pinned pnpm when upstream bumps `packageManager`, and syncs
-`pnpm-lock.yaml` from upstream. No dependency-store hash has to be probed:
-`importPnpmLock` derives the cache from the lockfile's integrity hashes.
+The script resolves the tag and commit, prefetches `srcHash` and refreshes the pinned pnpm when upstream bumps `packageManager`. It requires `yq-go` v4 to extract remote package resolutions from that same tarball's `pnpm-lock.yaml` into `pnpm-deps.json`. Commit this index with `hashes.json`; it retains integrity hashes and explicit tarball URLs, not a second copy of the full lockfile. Use `./update.sh --force <version>` to regenerate it for the current release.
 
 It also updates the `Current version:` line in
 [`../desktop`](../desktop), which restates

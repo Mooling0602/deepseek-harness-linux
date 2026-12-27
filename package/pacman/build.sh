@@ -77,7 +77,6 @@ depend = libxkbcommon
 depend = pango
 depend = cairo
 depend = xdg-utils
-depend = fontconfig
 depend = dbus
 depend = gst-plugins-base
 depend = gst-plugins-good

@@ -85,7 +85,6 @@ Requires: libXrandr
 Requires: libXfixes
 Requires: pango
 Requires: cairo
-Requires: fontconfig
 Requires: dbus-daemon
 Requires: gstreamer1
 Requires: gstreamer1-plugins-base

@@ -50,11 +50,14 @@ in
 buildNpmPackage {
   inherit pname version src;
 
-  # Use importNpmLock instead of npmDepsHash
-  npmDeps = importNpmLock {
-    npmRoot = src;
+  # The install hook only needs the production dependencies here. It restores
+  # the tarball's manifest after installation. Reading either file from src
+  # during evaluation would require building the unpacked source first.
+  npmDeps = importNpmLock rec {
+    packageLock = lib.importJSON ./package-lock.json;
+    package = packageLock.packages."";
   };
-  
+
   # Must use importNpmLock.npmConfigHook
   npmConfigHook = importNpmLock.npmConfigHook;
 

@@ -9,14 +9,9 @@ agent 框架与 CLI，从上游 git 发布标签**源码构建**。与
 
 当前版本：0.4.0-rc.1。
 
-构建流程与上游发布工作流一致：由 `importPnpmLock` 把 vendored 的
-`pnpm-lock.yaml` 转换为逐包 tarball 缓存，固定版本的 pnpm 通过本地重放
-代理从该缓存安装，再执行 `pnpm run build:official`（工作区库走 tsc +
-tsdown，Web 前端走 vite）。由于 `dsh` 依赖 pnpm 的相对符号链接解析约 90
-个工作区包
-（且配置树会引用 `../../packages/...`），整个仓库布局原样安装到
-`$out/lib/deepseek-harness-git`，`bin/dsh` 以 `node --expose-internals` 包装
-`apps/cli/lib/bin.js`。
+Nix 读取 `pnpm-deps.json`，通过 `mitm-cache.fetch` 准备逐包 tarball 缓存，无需在求值时运行 YAML 转换工具。`importPnpmLock.nix` 提供的 `iplConfigHook` 让固定版本的 pnpm 使用上游源码树里的原始锁文件，通过本地重放代理安装依赖。随后执行 `pnpm run build:official`（工作区库走 tsc + tsdown，Web 前端走 vite）。
+
+由于 `dsh` 依赖 pnpm 的相对符号链接解析约 90 个工作区包（且配置树会引用 `../../packages/...`），整个仓库布局原样安装到 `$out/lib/deepseek-harness-git`，`bin/dsh` 以 `node --expose-internals` 包装 `apps/cli/lib/bin.js`。
 
 产物较大（约 2.3 GB），因为 `node_modules` 中保留了开发工具链；裁剪为仅
 生产依赖会破坏 pnpm 的符号链接布局保证，这里刻意不做。
@@ -67,8 +62,6 @@ profile-resolution 引导模块，而引导模块访问内部加载器时没有 
 ./update.sh 0.1.2-alpha.1
 ```
 
-脚本会解析标签（及其 commit）、预取 `srcHash`、在上游升级 `packageManager`
-时刷新固定的 pnpm 版本，并从上游同步 `pnpm-lock.yaml`。不再需要探测依赖
-store 的哈希：`importPnpmLock` 直接从 lockfile 的 integrity 字段推导缓存。
+脚本会解析标签及其提交、预取 `srcHash`，并在上游升级 `packageManager` 时刷新固定的 pnpm 版本。更新时需要 `yq-go` v4，从同一份源码包的 `pnpm-lock.yaml` 中提取远程依赖信息，生成 `pnpm-deps.json`。这个索引保留完整性哈希和显式 tarball 地址，无需再保存整份锁文件。请将索引与 `hashes.json` 一起提交；如需为当前版本重新生成索引，运行 `./update.sh --force <版本>`。
 
 它也会同步 [`../desktop`](../desktop) 中标明当前版本的行，但不会改写补丁锚点最后一次核对时的 bundle 版本，也不会改写 sharp 注释中实测的 Electron、Node 和 libvips 版本。原因见该包 README。

@@ -8,8 +8,6 @@
 , dbus
 , at-spi2-core
 , librsvg
-, fontconfig
-, sarasa-gothic
 , cuaLinuxSrc
 }:
 let
@@ -31,7 +29,6 @@ let
   binPath = lib.makeBinPath [
     (lib.getBin gst_all_1.gstreamer)
     dbus
-    fontconfig
     at-spi2-core
   ];
 in
@@ -68,8 +65,7 @@ rustPlatform.buildRustPackage rec {
         --set DSH_CUA_RSVG_CONVERT "${lib.getExe' librsvg "rsvg-convert"}" \
         --set GST_PLUGIN_PATH_1_0 "" \
         --set GST_PLUGIN_PATH "" \
-        --set GST_PLUGIN_SYSTEM_PATH_1_0 "${lib.makeSearchPath "lib/gstreamer-1.0" (map lib.getLib plugins)}" \
-        --set-default DSH_CUA_PREVIEW_FONT "${sarasa-gothic}/share/fonts/truetype/Sarasa-Regular.ttc"
+        --set GST_PLUGIN_SYSTEM_PATH_1_0 "${lib.makeSearchPath "lib/gstreamer-1.0" (map lib.getLib plugins)}"
     done
   '';
 

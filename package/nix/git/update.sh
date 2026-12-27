@@ -2,13 +2,10 @@
 set -euo pipefail
 
 # --- Optional GitHub authentication to avoid rate limiting ------------------
-# Export GITHUB_PAT (a GitHub personal access token) to authenticate GitHub
-# REST / raw requests and `git ls-remote`. GITHUB_TOKEN is honoured as fallback.
-gh_auth=()
+# Export GITHUB_PAT to authenticate `git ls-remote`. GITHUB_TOKEN is a fallback.
 gh_git_auth=()
 if [ -n "${GITHUB_PAT:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
   gh_token="${GITHUB_PAT:-${GITHUB_TOKEN:-}}"
-  gh_auth=(-H "Authorization: Bearer $gh_token")
   # GitHub's git smart-HTTP endpoint (info/refs) rejects "Authorization: Bearer"
   # with 401 even for a valid PAT; it only accepts Basic auth with the PAT as
   # the password. Scope the header to github.com so it is never sent elsewhere.
@@ -24,7 +21,7 @@ fi
 #   1. resolve the tag and its commit into `version` + `rev` in hashes.json
 #   2. recompute srcHash (the GitHub tag tarball hash)
 #   3. refresh the pinned pnpm when upstream bumps `packageManager`
-#   4. sync the vendored pnpm-lock.yaml from upstream
+#   4. extract remote resolutions from the upstream pnpm-lock.yaml (yq-go v4)
 #   5. sync the version restated in deepseek-harness-desktop's two READMEs
 #
 # What is deliberately NOT touched: deepseek-harness-desktop's own files never
@@ -123,7 +120,6 @@ desktop_dir="$script_dir/../desktop"
 desktop_readme="$desktop_dir/README.md"
 desktop_readme_zh="$desktop_dir/README_zh_CN.md"
 current_version="$(sed -n 's/.*"version": *"\([^"]*\)",/\1/p' "$hashes_json")"
-repo_root="$(cd -- "$script_dir" && git rev-parse --show-toplevel 2>/dev/null || echo "$script_dir/../../..")"
 
 # Anchor on the trailing "(follows ...)" / "（跟随 ...）" clause rather than on the
 # bare version, so no other version in those files can ever be caught by the
@@ -174,18 +170,14 @@ echo "Prefetching source tarball hash..."
 # --unpack: package.nix fetches the source via fetchFromGitHub, which hashes the
 # UNPACKED source tree (a nar hash), not the raw tar.gz bytes. Without
 # --unpack the prefetched hash would never match the build.
-src_hash="$(nix --extra-experimental-features 'nix-command flakes' store prefetch-file --unpack --json \
-    "https://codeload.github.com/deepseek-ai/deepseek-harness/tar.gz/$rev" \
-    | sed -n 's/.*"hash": *"\([^"]*\)".*/\1/p')"
-if [ -z "$src_hash" ]; then
-  echo "Error: failed to extract srcHash" >&2
-  exit 1
-fi
+source_info="$(nix --extra-experimental-features 'nix-command flakes' store prefetch-file --unpack --json \
+    "https://codeload.github.com/deepseek-ai/deepseek-harness/tar.gz/$rev")"
+src_hash="$(yq -p=json -e '.hash' <<< "$source_info")"
+source_dir="$(yq -p=json -e '.storePath' <<< "$source_info")"
 
 # --- 3. refresh the pinned pnpm when upstream bumps packageManager ---
 pnpm_version="$(sed -n 's/.*"pnpmVersion": *"\([^"]*\)".*/\1/p' "$hashes_json")"
-upstream_pnpm="$(curl -fsSL "${gh_auth[@]}" "https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/$rev/package.json" \
-    | sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p')"
+upstream_pnpm="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' "$source_dir/package.json")"
 if [ -z "$upstream_pnpm" ]; then
   echo "Error: could not read packageManager from upstream package.json" >&2
   exit 1
@@ -204,10 +196,16 @@ else
   pnpm_hash="$(sed -n 's/.*"pnpmHash": *"\([^"]*\)".*/\1/p' "$hashes_json")"
 fi
 
-# --- 4. sync pnpm-lock.yaml from upstream ---
-echo "Syncing pnpm-lock.yaml from upstream..."
-curl -fsSL "${gh_auth[@]}" "https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/$rev/pnpm-lock.yaml" \
-    > "$script_dir/pnpm-lock.yaml"
+# --- 4. extract the cache inputs from the exact source pinned above ---
+# Like importPnpmLock, use the last YAML document and skip local directories.
+# Fail before replacing the pins on an unsupported format or missing integrity.
+echo "Extracting remote dependencies from pnpm-lock.yaml..."
+yq -e -o=json eval-all '
+  [.] | .[-1] | select(.lockfileVersion == "9.0") |
+  .packages | map_values(.resolution) | with_entries(select(.value.type != "directory")) |
+  select(length > 0 and ([.[]] | all_c(.integrity != null and .integrity != "")))
+' "$source_dir/pnpm-lock.yaml" > "$work/pnpm-deps.json"
+cp "$work/pnpm-deps.json" "$script_dir/pnpm-deps.json"
 
 # --- 5. write version/rev/hashes (no pnpmDepsHash needed) ---
 cat > "$hashes_json" <<EOF
@@ -224,7 +222,7 @@ update_readme_versions
 
 echo "Updated deepseek-harness-git to $version ($rev)"
 echo "srcHash: $src_hash"
-echo "pnpm-lock.yaml synced from upstream"
+echo "pnpm-deps.json generated from upstream pnpm-lock.yaml"
 echo "deepseek-harness-desktop READMEs now follow $version"
 echo "(pinned evidence versions in desktop-*.mjs and desktop.nix were left untouched)"
 echo

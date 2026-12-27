@@ -35,14 +35,23 @@ jobs:
       matrix:
         include:
           - arch: x64
+            system: x86_64-linux
             runner: ubuntu-24.04
           - arch: arm64
+            system: aarch64-linux
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Matrix jobs publish distinct keys, independent of completion order.
+    outputs:
+      x64: ${{ steps.estimate.outputs.x64 }}
+      arm64: ${{ steps.estimate.outputs.arm64 }}
     # Leave headroom under the release workflow's three-hour wait for CI.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release validator checks parents and merged history.
+          fetch-depth: 0
       - name: Install Nix
         uses: cachix/install-nix-action@v32
         with:
@@ -60,11 +69,107 @@ jobs:
           gc-max-store-size-linux: 5G
       - name: Build Nix packages
         run: |
-          nix build --print-build-logs --keep-going --out-link result-nix \
+          # Use the public substituter and key from flake.nix without a token.
+          nix build --accept-flake-config --fallback --print-build-logs --keep-going --out-link result-nix \
             .#deepseek-harness \
             .#deepseek-harness-git \
             .#deepseek-harness-desktop
-      - name: Show build outputs
+      - name: Check the desktop cache closure
+        id: closure
+        shell: bash
         run: |
           ls -l result-nix*
           df -h /nix /
+          # Resolve by package name, not the order of Nix's numbered links.
+          outputs=$(readlink -e result-nix*)
+          desktop=$(grep -E '/[a-z0-9]+-deepseek-harness-desktop-[0-9]' <<< "$outputs")
+          git_cli=$(grep -E '/[a-z0-9]+-deepseek-harness-git-[0-9]' <<< "$outputs")
+          npm_cli=$(grep -E '/[a-z0-9]+-deepseek-harness-[0-9]' <<< "$outputs")
+          closure=$(nix-store --query --requisites "$desktop")
+          if ! grep -Fxq "$git_cli" <<< "$closure" || grep -Fxq "$npm_cli" <<< "$closure"; then
+            echo '::error::Expected the desktop closure to include the Git CLI and exclude the npm CLI.'
+            exit 1
+          fi
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release commit for Cachix
+        id: release
+        if: >-
+          github.repository == 'Mooling0602/deepseek-harness-linux' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          startsWith(github.event.head_commit.message, 'release: v')
+        run: |
+          node .github/scripts/prepare-release.mjs \
+            --event-name push --event-sha "$GITHUB_SHA" \
+            --version-file package/common/downstream-version.json \
+            --official-file package/common/version.json \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Estimate Cachix upload without publishing
+        id: estimate
+        if: steps.release.outcome == 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          DESKTOP: ${{ steps.closure.outputs.desktop }}
+        run: node .github/scripts/cachix-size.mjs estimate "${{ matrix.arch }}" "$DESKTOP"
+      - name: Report unavailable estimate
+        if: steps.estimate.outcome == 'failure'
+        run: echo '::warning::Cachix estimate unavailable for ${{ matrix.system }}; no upload attempted.'
+      - name: Install Cachix CLI without automatic uploads
+        id: cachix
+        if: steps.release.outputs.target_sha == github.sha
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: mooling
+          skipAddingSubstituter: true
+          skipPush: true
+      - name: Push and pin the desktop closure
+        id: publish
+        if: steps.cachix.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          DESKTOP: ${{ steps.closure.outputs.desktop }}
+          PIN: deepseek-harness-desktop-${{ matrix.system }}
+        run: |
+          if [[ -z "$CACHIX_AUTH_TOKEN" ]]; then
+            echo '::warning::CACHIX_AUTH_TOKEN is not set; skipping Cachix publication.'
+            exit 0
+          fi
+          # Do not roll back a newer release's pin on a rerun or a slow upload.
+          check_tip() {
+            local tip
+            tip=$(git ls-remote --exit-code origin refs/heads/main)
+            if [[ ${tip%%[[:space:]]*} != "$GITHUB_SHA" ]]; then
+              echo "::notice::main has moved; leaving $PIN unchanged."
+              exit 0
+            fi
+          }
+          check_tip
+          cachix push mooling "$DESKTOP"
+          check_tip
+          cachix pin mooling "$PIN" "$DESKTOP" --keep-revisions 1
+      - name: Report Cachix failure
+        if: steps.cachix.outcome == 'failure' || steps.publish.outcome == 'failure'
+        run: echo '::warning::Cachix publication failed; the Nix packages built successfully.'
+
+  cachix-size:
+    name: Cachix upload estimate
+    needs: nix
+    if: ${{ !cancelled() && (needs.nix.outputs.x64 != '' || needs.nix.outputs.arm64 != '') }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Summarize both architectures without double-counting shared paths
+        env:
+          X64: ${{ needs.nix.outputs.x64 }}
+          ARM64: ${{ needs.nix.outputs.arm64 }}
+        run: node .github/scripts/cachix-size.mjs summary

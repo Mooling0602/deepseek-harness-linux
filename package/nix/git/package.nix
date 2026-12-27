@@ -2,11 +2,12 @@
   lib,
   bashInteractive,
   bubblewrap,
+  config,
   fetchFromGitHub,
   fetchurl,
-  importPnpmLock,
   iplConfigHook,
   makeWrapper,
+  mitm-cache,
   nodejs_24,
   stdenv,
   versionCheckHook,
@@ -57,11 +58,24 @@ let
     '';
   };
 
-  # Use importPnpmLock instead of fetchPnpmDeps; no need to maintain pnpmDepsHash.
-  # importPnpmLock parses dependencies directly from the integrity fields in pnpm-lock.yaml.
-  mitmCache = importPnpmLock {
-    inherit pname version;
-    lockFile = ./pnpm-lock.yaml;
+  # The pinned importPnpmLock runs yq during evaluation. Instead, update.sh
+  # extracts just the remote resolutions; keep the same mitm-cache and hook.
+  registry = config.npmRegistryOverrides."registry.npmjs.org" or "registry.npmjs.org";
+  tarballURL = key:
+    let
+      parts = builtins.match "(@?[^@]+)@(.+)" key;
+      name = builtins.head parts;
+      spec = builtins.elemAt parts 1;
+    in
+    if lib.hasPrefix "https://" spec || lib.hasPrefix "http://" spec then spec
+    else "https://${registry}/${name}/-/${baseNameOf name}-${spec}.tgz";
+  mitmCache = mitm-cache.fetch {
+    name = "${pname}-pnpm-mitm-cache-${version}";
+    data = lib.mapAttrs' (key: resolution:
+      lib.nameValuePair (resolution.tarball or (tarballURL key)) {
+        hash = resolution.integrity;
+      }
+    ) (lib.importJSON ./pnpm-deps.json);
   };
 
   # The runtime resolver reaches Node's internal module loader through the

@@ -59,8 +59,8 @@ let
   # this source; the provider repository's own Nix definitions are not part of
   # this Desktop build.
   cuaLinuxSrc = if cuaLinuxSource != null then cuaLinuxSource else fetchTarball {
-    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/44bd41c5a232d862470991c91de5c4d732ff59dd";
-    sha256 = "sha256-4Ai6KqqHBw0uQZM1JWHv2AYoPAK5mZBYrWRfv6rC6vw=";
+    url = "https://codeload.github.com/Mooling0602/dsh-cua-linux/tar.gz/a7f81753cd2f1a9c3dde1ab2213738577b0597e1";
+    sha256 = "sha256-YMSCN1lDLAJhx4Xh7aTzyxLV6wElyuhQ5KYjSu3OXxs=";
   };
   cuaUiPatch = ../../../src/cua-linux-ui-patch.mjs;
   cuaPermissionsPatch = ../../../src/cua-linux-permissions-patch.mjs;
