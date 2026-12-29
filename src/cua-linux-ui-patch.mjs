@@ -185,7 +185,7 @@ function panel(source, copies) {
 export function applyCuaLinuxUi(providerDir, localeDir) {
   const manifest = JSON.parse(readFileSync(join(providerDir, 'package.json'), 'utf8'))
   assert.equal(manifest.name, providerName, 'cua-linux: unexpected shared CUA provider')
-  assert.ok(manifest.version.startsWith('0.4.0-'), `cua-linux: review Linux preference UI compatibility for ${manifest.version}`)
+  assert.ok(manifest.version.startsWith('0.4.1-'), `cua-linux: review Linux preference UI compatibility for ${manifest.version}`)
   const copies = readCaptureCopy(localeDir)
   const clientPath = join(providerDir, 'lib', 'client.js')
   assert.ok(existsSync(clientPath), `cua-linux: shared CUA client is missing at ${clientPath}`)
@@ -204,7 +204,7 @@ export function applyCuaLinuxUi(providerDir, localeDir) {
 export function assertCuaLinuxUi(providerDir, localeDir) {
   const manifest = JSON.parse(readFileSync(join(providerDir, 'package.json'), 'utf8'))
   assert.equal(manifest.name, providerName, 'cua-linux: unexpected shared CUA provider')
-  assert.ok(manifest.version.startsWith('0.4.0-'), `cua-linux: review Linux preference UI compatibility for ${manifest.version}`)
+  assert.ok(manifest.version.startsWith('0.4.1-'), `cua-linux: review Linux preference UI compatibility for ${manifest.version}`)
   const copies = readCaptureCopy(localeDir)
   const client = readFileSync(join(providerDir, 'lib', 'client.js'), 'utf8')
   assert.ok(client.includes('function LinuxStatus(') && client.includes('case`linux`:return system.accessibility;'),

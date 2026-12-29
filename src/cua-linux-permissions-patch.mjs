@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const providerName = '@deepseek-ai/dsh-cua'
-const providerVersionPrefix = '0.4.0-'
+const providerVersionPrefix = '0.4.1-'
 
 function replace(source, anchor, value, file, expected = 1) {
   const parts = source.split(anchor)

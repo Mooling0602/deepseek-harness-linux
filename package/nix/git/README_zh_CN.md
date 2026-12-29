@@ -7,7 +7,7 @@ agent 框架与 CLI，从上游 git 发布标签**源码构建**。与
 [npm 版](../npm/README_zh_CN.md)（npm tarball）不同，本包追踪 `dsh-v*`
 标签，因此可以提供未发布到 npm 的预发布版（如 `0.1.2-alpha.1`）。
 
-当前版本：0.4.0-rc.2。
+当前版本：0.4.1-alpha.1。
 
 在仓库根目录执行 `nix run .#deepseek-harness-git -- --help`。此 CLI 不需要 Electron；图形界面请使用[桌面版](../desktop/README_zh_CN.md)。
 

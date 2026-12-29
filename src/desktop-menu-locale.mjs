@@ -43,7 +43,7 @@
  * it verbatim.
  *
  * Each patch replaces one exact anchor verified to occur exactly once in the
- * 0.4.0-alpha.2 bundle. When an upstream bump localizes the menus itself, or
+ * 0.4.1-alpha.1 bundle. When an upstream bump localizes the menus itself, or
  * moves the code, the count check fails this build and names the patch instead
  * of shipping a silently half-localized shell. The rewritten bundle is
  * syntax-checked as an ES module before the script exits.
