@@ -16,18 +16,18 @@
 
 ## 免安装运行
 
-按需选择下面的一条命令。示例使用不带 `v` 前缀的[发布标签](https://github.com/Mooling0602/deepseek-harness-linux/releases)，去掉 `/0.4.0-rc.1-2` 则跟随默认分支。Nix 可以[下载缓存](#可选的二进制缓存)，未命中时会在本地构建。
+按需选择下面的一条命令。示例使用不带 `v` 前缀的[发布标签](https://github.com/Mooling0602/deepseek-harness-linux/releases)，去掉 `/0.4.0-rc.2-1` 则跟随默认分支。Nix 可以[下载缓存](#可选的二进制缓存)，未命中时会在本地构建。
 
 ```sh
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git -- --version
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness -- --version
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-desktop
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-git -- --version
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness -- --version
 ```
 
 `--` 后面的参数会传给 `dsh`。把 `--version` 换成 `--help` 可以查看可用选项。若想在同一临时环境中连续执行多条命令：
 
 ```sh
-nix shell github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git
+nix shell github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-git
 dsh --help
 exit
 ```
@@ -35,7 +35,7 @@ exit
 ## 安装到个人环境
 
 ```sh
-nix profile add github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
+nix profile add github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-desktop
 nix profile list
 deepseek-harness
 ```
@@ -59,7 +59,7 @@ nix build .#deepseek-harness-desktop
 在自己的 flake 中添加以下输入：
 
 ```nix
-inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2";
+inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1";
 ```
 
 在 `outputs = inputs@{ ... }: ...` 中给 `nixosSystem` 传入 `specialArgs = { inherit inputs; };`。然后在 NixOS 模块中使用：

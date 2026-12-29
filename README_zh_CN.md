@@ -6,12 +6,12 @@
 
 ## 安装桌面版
 
-运行 `uname -m` 查看系统架构，在 [Releases](https://github.com/Mooling0602/deepseek-harness-linux/releases) 下载**一个**匹配的附件，不要选 GitHub 自动生成的源码压缩包。例如，`0.4.0-rc.1-2` 是上游 `0.4.0-rc.1` 的第 2 次 Linux 打包，应用内仍显示上游版本。
+运行 `uname -m` 查看系统架构，在 [Releases](https://github.com/Mooling0602/deepseek-harness-linux/releases) 下载**一个**匹配的附件，不要选 GitHub 自动生成的源码压缩包。例如，`0.4.0-rc.2-1` 是上游 `0.4.0-rc.2` 的第 1 次 Linux 打包，应用内仍显示上游版本。
 
 进入下载目录，按所选版本设置文件名前缀，然后**只执行表中对应格式的命令**：
 
 ```sh
-pkg="deepseek-harness-0.4.0-rc.1-2-linux-$(uname -m)"
+pkg="deepseek-harness-0.4.0-rc.2-1-linux-$(uname -m)"
 ```
 
 | 系统或用途 | 附件后缀 | 命令 |
@@ -29,13 +29,13 @@ pkg="deepseek-harness-0.4.0-rc.1-2-linux-$(uname -m)"
 启用 `nix-command` 和 `flakes` 后，无需克隆仓库或安装到个人 profile，即可启动桌面版：
 
 ```sh
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-desktop
 ```
 
 如果只需要 **CLI**，可直接运行桌面版所用的源码版 `dsh`：
 
 ```sh
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git -- --help
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-git -- --help
 ```
 
 本 flake 提供[可选的公开 Cachix 缓存](package/nix/README_zh_CN.md#可选的二进制缓存)。请仅在信任缓存维护者时接受缓存配置。npm 版 CLI、`nix shell`、个人安装、NixOS 配置与本地构建见 [Nix 指南](package/nix/README_zh_CN.md)。

@@ -16,18 +16,18 @@ There is no default package. Always include `#` and the attribute, not the comma
 
 ## Run without installing
 
-Pick a command below. The examples pin a [release tag](https://github.com/Mooling0602/deepseek-harness-linux/releases) without a leading `v`. Omit `/0.4.0-rc.1-2` to follow the default branch. Nix can [download cached builds](#optional-binary-cache) or build locally on a miss.
+Pick a command below. The examples pin a [release tag](https://github.com/Mooling0602/deepseek-harness-linux/releases) without a leading `v`. Omit `/0.4.0-rc.2-1` to follow the default branch. Nix can [download cached builds](#optional-binary-cache) or build locally on a miss.
 
 ```sh
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git -- --version
-nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness -- --version
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-desktop
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-git -- --version
+nix run github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness -- --version
 ```
 
 Arguments after `--` go to `dsh`. Replace `--version` with `--help` to see the available options. For several commands in the same temporary shell:
 
 ```sh
-nix shell github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-git
+nix shell github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-git
 dsh --help
 exit
 ```
@@ -35,7 +35,7 @@ exit
 ## Install for one user
 
 ```sh
-nix profile add github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2#deepseek-harness-desktop
+nix profile add github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1#deepseek-harness-desktop
 nix profile list
 deepseek-harness
 ```
@@ -59,7 +59,7 @@ For a CLI build use `nix build .#deepseek-harness-git` or `nix build .#deepseek-
 Add this input to your own flake:
 
 ```nix
-inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux/0.4.0-rc.1-2";
+inputs.deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux/0.4.0-rc.2-1";
 ```
 
 In `outputs = inputs@{ ... }: ...`, pass `specialArgs = { inherit inputs; };` to `nixosSystem`. In a NixOS module:
