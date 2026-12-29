@@ -81,7 +81,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 
 各打包脚本可选传入 `<app-dir>` 与 `<output-dir>`，默认分别为 `package/out/linux-unpacked` 和 `package/out`。
 
-`<artifact-version>` 是下游发布版本，例如 `0.4.0-rc.1-2`。内置客户端仍保留上游版本（此例为 `0.4.0-rc.1`）。如果下游版本为 `unreleased`，开发构建直接使用上游版本，不附加构建号。
+`<artifact-version>` 是下游发布版本，例如 `0.4.0-rc.2-1`。内置客户端仍保留上游版本（此例为 `0.4.0-rc.2`）。如果下游版本为 `unreleased`，开发构建直接使用上游版本，不附加构建号。
 
 第一步按宿主架构构建 payload；可显式设置 `DSH_PACKAGE_ARCH=arm64`（或 `x64`）。如果宿主架构与请求的 payload 不一致会直接拒绝，因为上游流程会执行刚刚准备好的 Electron 与 Python 运行时。各打包脚本从 payload 里的 ELF 启动器读取架构，因此包元数据与发布附件名始终与其中的二进制一致。Debian 包元数据使用 `amd64` 或 `arm64`；RPM、pacman 与 AppImage 元数据使用 `x86_64` 或 `aarch64`；所有最终附件名统一使用 `x86_64` 或 `aarch64`。
 
@@ -100,6 +100,8 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
 | `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
 | `package/common/linux-target-patch.mjs` | 把固定的上游打包脚本扩展到 linux-arm64，并接入 arm64 的 sharp 后端 |
+| `package/common/build-commit-patch.mjs` | 让固定的上游打包脚本在源码归档构建中接受构建提交版本 |
+| `package/common/appimage-mount-patch.mjs` | 在 workspace-write 的 Bubblewrap 中重新暴露 AppImage 的 `/tmp` 挂载 |
 | `package/common/cua-linux.mjs` | 编译外部 `@mooling0602/dsh-cua-linux` 插件及其两个原生 helper，安装到 payload，适配共享 CUA 提供方的 Linux 权限校验与屏幕捕获偏好，并把该插件加入 `dsh-web-app` 的 `cua-runtime` 分组 |
 | `package/deb/` | Debian/Ubuntu 的 `dpkg-deb` 配方 |
 | `package/rpm/` | Fedora/RHEL 的 `rpmbuild` 配方 |

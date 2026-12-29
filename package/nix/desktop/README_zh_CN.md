@@ -8,7 +8,7 @@
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
 本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.4.0-rc.1（跟随 [`deepseek-harness-git`](../git/README_zh_CN.md)）。
+当前版本：0.4.0-rc.2（跟随 [`deepseek-harness-git`](../git/README_zh_CN.md)）。
 
 在仓库根目录执行 `nix run .#deepseek-harness-desktop`。如果不想克隆仓库，可以按 [Nix 指南](../README_zh_CN.md#免安装运行)直接运行发布版。
 

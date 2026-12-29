@@ -81,7 +81,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 
 Each packaging script takes optional `<app-dir>` and `<output-dir>` arguments and defaults to `package/out/linux-unpacked` and `package/out`.
 
-`<artifact-version>` is the downstream release version, for example `0.4.0-rc.1-2`. The embedded client keeps its upstream version (`0.4.0-rc.1` in this example). If the tracked version is `unreleased`, development builds use the upstream version without a build number.
+`<artifact-version>` is the downstream release version, for example `0.4.0-rc.2-1`. The embedded client keeps its upstream version (`0.4.0-rc.2` in this example). If the tracked version is `unreleased`, development builds use the upstream version without a build number.
 
 Stage 1 builds the payload for the host architecture; set `DSH_PACKAGE_ARCH=arm64` (or `x64`) to be explicit. It refuses a host whose architecture differs from the requested payload, because the upstream pipeline executes the freshly prepared Electron and Python runtimes. Each packaging script reads the architecture from the ELF launcher inside the payload, so the package metadata and release artifact names always match the binary they contain. Debian package metadata uses `amd64` or `arm64`; RPM, pacman and AppImage metadata use `x86_64` or `aarch64`; every final artifact filename uses `x86_64` or `aarch64`.
 
@@ -100,6 +100,8 @@ To build against an unpublished local CUA checkout, set `DSH_CUA_SOURCE=/absolut
 | `package/common/stage-tree.sh` | Lay out the payload at `/opt/deepseek-harness` for the package managers |
 | `package/common/host-cli-patch.mjs` | Teach the packaged Host CLI where the unpacked runtime lives |
 | `package/common/linux-target-patch.mjs` | Widen the pinned upstream packaging scripts to linux-arm64 and wire arm64's sharp backend |
+| `package/common/build-commit-patch.mjs` | Let the pinned upstream packaging script accept the build revision from the source archive build |
+| `package/common/appimage-mount-patch.mjs` | Re-expose the AppImage `/tmp` mount inside workspace-write Bubblewrap |
 | `package/common/cua-linux.mjs` | Compile the external `@mooling0602/dsh-cua-linux` plugin and its two native helpers, install it into the payload, adapt the shared CUA provider's Linux permission handling and capture preference, and add the plugin to `dsh-web-app`'s `cua-runtime` group |
 | `package/deb/` | Debian/Ubuntu `dpkg-deb` recipe |
 | `package/rpm/` | Fedora/RHEL `rpmbuild` recipe |

@@ -6,7 +6,7 @@ English · [简体中文](README_zh_CN.md) · [Nix guide](../README.md)
 agent harness and CLI — packaged from the official npm tarball with a pinned
 dependency lockfile.
 
-Current version: 0.4.0-rc.1.
+Current version: 0.4.0-rc.2.
 
 From the repository root, run `nix run .#deepseek-harness -- --help`. For a prebuilt alternative, see the [source CLI](../git/README.md) and [binary cache](../README.md#optional-binary-cache).
 

@@ -13,6 +13,10 @@
 
 Run `python3 -B package/tarball/test_installer.py -v` from the repository root with GNU tar and zstd available. The [tests](tarball/test_installer.py) package a small native ELF fixture, extract it and exercise the shipped scripts in temporary directories. They do not require root. The [shared installer](tarball/installer.py) treats an absent or mismatched manifest as an ownership conflict. Never migrate an old install by guessing ownership from filenames.
 
+## Test packaging patches
+
+Run `DSH_TEST_TMPDIR=/path/on/a/large/disk node --test package/appimage/test_mount_patch.mjs package/common/test-build-commit-patch.mjs` from the repository root. The AppImage test checks the idempotent build-time patch in [appimage-mount-patch.mjs](common/appimage-mount-patch.mjs), the generated bwrap arguments and, when `bwrap` is available, read access to an AppImage file after the tmpfs mount. [The AppImage script](appimage/build.sh) writes an `AppRun` that exports `DSH_APPIMAGE_APPDIR`; the patched `workspace-write` profile re-binds that `/tmp` directory read-only after `--tmpfs /tmp`. The build-commit test checks [build-commit-patch.mjs](common/build-commit-patch.mjs), which lets rc.2's desktop packaging accept `DSH_DESKTOP_BUILD_COMMIT` from `build-app.sh` because the pinned source archive has no `.git`. Check both anchors and test a real AppImage whenever the upstream bwrap or desktop packaging source changes. Store large build and test artifacts outside the repository.
+
 ## Build workflows
 
 Both build workflows run on pushes to `main` and on manual dispatch. Pushes with a `docs` or `chore` subject (including scoped or breaking forms), `ci(no-build):` or `ci(no-build)!:` skip builds without cancelling earlier runs. Plain `ci:` and `ci(build):` still build. Manual builds ignore the subject filters.

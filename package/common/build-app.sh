@@ -26,6 +26,10 @@
 #      gives the runtime sharp's WebAssembly backend, because the Electron-safe
 #      native sharp fork upstream uses has no arm64 build.
 #
+#   4. The packaging script reads the pinned upstream revision from the
+#      environment because a source archive has no .git, and the bwrap profile
+#      re-exposes an AppImage's /tmp mount inside the workspace-write sandbox.
+#
 # Requirements: a Linux host of the target architecture (x86_64 for x64,
 # aarch64 for arm64), the pinned Node version (with corepack), a Rust toolchain
 # (cargo and rustc) with a C linker for the CUA driver, curl, tar and network
@@ -153,6 +157,15 @@ patch_source() {
   # Upstream's desktop packaging accepts linux-x64 only; the primary-runtime
   # lock and native/system packages already ship arm64.
   node "$here/linux-target-patch.mjs" "$src"
+
+  # AppImage serves the application from a read-only mount under /tmp, which
+  # workspace-write Bubblewrap replaces with a private tmpfs. Preserve the
+  # mount read-only when AppRun advertises it.
+  node "$here/appimage-mount-patch.mjs" "$src"
+
+  # DSH 0.4.0-rc.2 reads the build commit from .git. The pinned source archive
+  # has none, so accept the explicit revision override supplied below.
+  node "$here/build-commit-patch.mjs" "$src"
 }
 
 patch_source
@@ -162,7 +175,8 @@ echo "build-app: installing workspace dependencies (pnpm $pnpm_version)"
 pnpm install --frozen-lockfile --store-dir "$work/pnpm-store"
 
 echo "build-app: building and assembling the Desktop payload"
-pnpm --filter @deepseek-ai/dsh-desktop run "package:linux:$arch:local" -- --dir
+DSH_DESKTOP_BUILD_COMMIT="$rev" DSH_DESKTOP_BUILD_DIRTY=0 \
+  pnpm --filter @deepseek-ai/dsh-desktop run "package:linux:$arch:local" -- --dir
 
 # electron-builder keeps the x64 directory name, but includes the architecture
 # in the unpacked directory name of non-x64 Linux targets.

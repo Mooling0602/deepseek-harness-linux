@@ -15,6 +15,23 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
+## Unreleased
+
+### Updates
+
+- Updated the Linux desktop packages and all three Nix packages to DeepSeek Harness `0.4.0-rc.2`. The bundled client restores normal `0644` permissions for new files created by tools and shows the fork button for completed or manually stopped turns that previously lacked it.
+- Updated the Linux Computer Use plugin and its native helpers to [68c8f86](https://github.com/Mooling0602/dsh-cua-linux/commit/68c8f86748854a442d97a1f04dbbe659dc66ba8c), matching the shared CUA provider in `0.4.0-rc.2`.
+
+### Fixes
+
+- Fixed the AppImage so workspace-write sandbox commands can still reach the bundled runtimes and helpers. AppRun passes the AppImage mount path and the packaged bwrap profile restores that read-only mount after replacing `/tmp` with a private tmpfs.
+
+**中文：**
+
+- Linux 桌面包和三个 Nix 包均更新至 DeepSeek Harness `0.4.0-rc.2`。内置客户端恢复工具新建文件的常规 `0644` 权限，并为此前缺失分叉按钮的已结束或手动停止轮次补上该按钮。
+- Linux 电脑操作插件及其原生辅助程序更新至 [68c8f86](https://github.com/Mooling0602/dsh-cua-linux/commit/68c8f86748854a442d97a1f04dbbe659dc66ba8c)，与 `0.4.0-rc.2` 内置的共享 CUA 提供方版本一致。
+- 修复 AppImage 中 workspace-write 沙箱命令无法访问内置运行时和辅助程序的问题。AppRun 传递 AppImage 挂载路径，打包后的 bwrap 配置在用私有 tmpfs 替换 `/tmp` 后重新以只读方式挂载该目录。
+
 ## 0.4.0-rc.1-2
 
 This Linux packaging update fixes unsafe tarball removal and expands the [installation and Nix guides](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/README.md). The bundled DeepSeek Harness version is still `0.4.0-rc.1`.

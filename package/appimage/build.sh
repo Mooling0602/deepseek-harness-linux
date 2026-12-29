@@ -63,6 +63,7 @@ cp -a "$app/." "$appdir/"
 cat > "$appdir/AppRun" <<'APPRUN'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
+export DSH_APPIMAGE_APPDIR="$here"
 exec "$here/deepseek-harness" "$@"
 APPRUN
 chmod 755 "$appdir/AppRun"

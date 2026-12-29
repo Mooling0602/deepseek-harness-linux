@@ -5,7 +5,7 @@
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 `dsh`
 agent 框架与 CLI，以官方 npm tarball 打包，并使用固定的依赖锁文件。
 
-当前版本：0.4.0-rc.1。
+当前版本：0.4.0-rc.2。
 
 在仓库根目录执行 `nix run .#deepseek-harness -- --help`。希望使用预构建包时，可选择[源码版 CLI](../git/README_zh_CN.md) 并配置[二进制缓存](../README_zh_CN.md#可选的二进制缓存)。
 

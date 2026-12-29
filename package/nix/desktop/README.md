@@ -8,7 +8,7 @@ English · [简体中文](README_zh_CN.md) · [Nix guide](../README.md)
 repacked for Linux. Upstream ships installers for Windows and macOS only; this
 package produces the equivalent runtime tree for `x86_64-linux` and `aarch64-linux`.
 
-Current version: 0.4.0-rc.1 (follows [`deepseek-harness-git`](../git)).
+Current version: 0.4.0-rc.2 (follows [`deepseek-harness-git`](../git)).
 
 From the repository root, run `nix run .#deepseek-harness-desktop`. See the [Nix guide](../README.md#run-without-installing) to run a release without a checkout.
 
