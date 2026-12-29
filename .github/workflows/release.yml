@@ -31,16 +31,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: true
       - name: Read pinned Node.js version
         id: node
         run: echo "version=$(jq -r .nodeVersion package/common/version.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
       - name: Copy release toolkit
         run: |
           toolkit="$RUNNER_TEMP/release-toolkit"

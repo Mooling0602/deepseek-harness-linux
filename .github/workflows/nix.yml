@@ -48,7 +48,7 @@ jobs:
     # Leave headroom under the release workflow's three-hour wait for CI.
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The release validator checks parents and merged history.
           fetch-depth: 0
@@ -165,7 +165,7 @@ jobs:
     continue-on-error: true
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Summarize both architectures without double-counting shared paths

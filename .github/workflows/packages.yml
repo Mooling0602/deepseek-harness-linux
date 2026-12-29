@@ -44,19 +44,20 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read pinned Node.js version
         id: node
         run: echo "version=$(jq -r .nodeVersion package/common/version.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Enable corepack
         run: corepack enable
       - name: Cache pnpm store
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             package/.work/pnpm-store
@@ -69,7 +70,7 @@ jobs:
       - name: Pack payload
         run: tar -C package/out -czf package/out/payload.tar.gz linux-unpacked
       - name: Upload payload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: payload-${{ matrix.arch }}
           path: package/out/payload.tar.gz
@@ -93,8 +94,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git dpkg-dev
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: payload-${{ matrix.arch }}
           path: payload
@@ -103,7 +104,7 @@ jobs:
       - name: Build .deb
         run: |
           bash package/deb/build.sh payload/linux-unpacked package/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-${{ matrix.arch }}
           path: package/out/*.deb
@@ -125,8 +126,8 @@ jobs:
       - name: Install packaging tools
         run: |
           dnf install -y --setopt=install_weak_deps=False git rpm-build ca-certificates
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: payload-${{ matrix.arch }}
           path: payload
@@ -135,7 +136,7 @@ jobs:
       - name: Build .rpm
         run: |
           bash package/rpm/build.sh payload/linux-unpacked package/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpm-${{ matrix.arch }}
           path: package/out/*.rpm
@@ -157,8 +158,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libarchive-tools zstd
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: payload-${{ matrix.arch }}
           path: payload
@@ -167,7 +168,7 @@ jobs:
       - name: Build .pkg.tar.zst
         run: |
           bash package/pacman/build.sh payload/linux-unpacked package/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pacman-${{ matrix.arch }}
           path: package/out/*.pkg.tar.zst
@@ -185,8 +186,8 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: payload-${{ matrix.arch }}
           path: payload
@@ -195,7 +196,7 @@ jobs:
       - name: Build AppImage
         run: |
           bash package/appimage/build.sh payload/linux-unpacked package/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: appimage-${{ matrix.arch }}
           path: package/out/*.AppImage
@@ -213,8 +214,8 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: payload-${{ matrix.arch }}
           path: payload
@@ -223,7 +224,7 @@ jobs:
       - name: Build .tar.zst
         run: |
           bash package/tarball/build.sh payload/linux-unpacked package/out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tarball-${{ matrix.arch }}
           path: package/out/*.tar.zst
