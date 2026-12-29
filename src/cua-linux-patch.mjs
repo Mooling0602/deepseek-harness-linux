@@ -1,10 +1,10 @@
-// Shared between the distro and Nix Desktop packagers: teach the 0.4.0-alpha.2
-// @deepseek-ai/dsh-web-app bundle to host the Linux Computer Use provider.
+// Both distro and Nix Desktop packagers patch @deepseek-ai/dsh-web-app
+// to host the Linux Computer Use provider.
 //
 // The upstream cua.patch.yml has no Linux platform entry and its CUA rows live
 // in the cua-runtime group owned by ui-cua's cuaEnabled setting. Packaging
 // admits Linux to ui-cua and inserts one cua-linux row beside cua-windows.
-// Computer use stays off until the user enables it in Built-in plugin settings.
+// ui-cua is enabled by default. Each agent preset controls access to Computer Use.
 import assert from 'node:assert/strict'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -111,10 +111,6 @@ export function assertLinuxCuaRows(rows, plugin) {
     'cua-linux: cua-linux row still injects the retired cuaInputPreference gate')
   assert.equal(disabledOnThisPlatform(linuxRow), false, 'cua-linux: cua-linux row is disabled on Linux')
   assert.ok(!Object.hasOwn(linuxRow, 'config'),
-    'cua-linux: cua-linux row must not carry a legacy agentPreset configuration')
-  assert.ok(!Object.hasOwn(linuxRow.config ?? {}, 'agentPreset'),
-    'cua-linux: cua-linux row must not set the retired agentPreset')
-  assert.ok(!Object.hasOwn(linuxRow.config ?? {}, 'screenshotTimeoutMs'),
-    'cua-linux: screenshotTimeoutMs should come from the Linux provider default')
+    'cua-linux: cua-linux row must omit config to use provider defaults')
   return { uiRow: uiRows[0], group, linuxRow }
 }

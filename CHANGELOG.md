@@ -20,7 +20,7 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 ### Updates
 
 - Updated the Linux desktop packages and the Nix Git and Desktop packages to DeepSeek Harness `0.4.1-alpha.1`. The bundled client upgrades Auto Review, simplifies session modes to Agent Mode and Chat Mode, lets Computer Use be toggled per agent preset, and opens plain-text sidebar previews in the code viewer. The npm-based Nix package remains on `0.4.0-rc.2` because `0.4.1-alpha.1` has not been published to npm.
-- Updated the Linux Computer Use plugin and its native helpers to [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74), matching the shared CUA provider in `0.4.1-alpha.1`. The `cua-linux` row no longer sets the retired `agentPreset: ptc` configuration. Custom presets must add `@deepseek-ai/dsh-tool-cua` to enable Computer Use.
+- Updated the Linux Computer Use plugin and its native helpers to [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74), matching the shared CUA provider in `0.4.1-alpha.1`. The `cua-linux` row no longer sets `agentPreset: ptc` explicitly. DSH still accepts `agentPreset` in existing configurations but no longer uses it to select an agent preset. Custom presets must add `@deepseek-ai/dsh-tool-cua` to enable Computer Use.
 
 ### Fixes
 
@@ -29,7 +29,7 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 **中文：**
 
 - Linux 桌面包、Nix Git 与 Desktop 包更新至 DeepSeek Harness `0.4.1-alpha.1`。内置客户端改进自动审查、将会话模式简化为智能体模式与聊天模式、支持按 Agent 预设开关自动电脑操作，并让侧栏纯文本预览在代码查看器中打开。npm 版 Nix 包仍为 `0.4.0-rc.2`，因为 `0.4.1-alpha.1` 尚未发布到 npm。
-- Linux 电脑操作插件及其原生辅助程序更新至 [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74)，与 `0.4.1-alpha.1` 内置的共享 CUA 提供方版本一致。`cua-linux` 行不再设置已废弃的 `agentPreset: ptc` 配置。自定义预设需要添加 `@deepseek-ai/dsh-tool-cua` 才能启用电脑操作。
+- Linux 电脑操作插件及其原生辅助程序更新至 [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74)，与 `0.4.1-alpha.1` 内置的共享 CUA 提供方版本一致。`cua-linux` 行不再显式设置 `agentPreset: ptc`。现有配置中的 `agentPreset` 字段仍受支持，但不再用于选择 Agent 预设。自定义预设需要添加 `@deepseek-ai/dsh-tool-cua` 才能启用电脑操作。
 - 上游 `0.4.1-alpha.1` 在 workspace-write 的 Bubblewrap 配置中以只读方式挂载打包后的运行时目录，修复 Linux AppImage 中工具子进程无法启动的问题。本仓库现直接依赖上游修复，不再维护独立的 AppImage 挂载补丁或 `DSH_APPIMAGE_APPDIR` 标记。
 
 ## 0.4.0-rc.2-1

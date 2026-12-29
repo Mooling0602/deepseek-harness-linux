@@ -2,8 +2,8 @@
 // Wire the plugin-driven Linux Computer Use provider into the assembled
 // Desktop runtime.
 //
-// DSH 0.4.0-alpha.2 keeps the shared Computer Use executor and the cua-runtime
-// group in @deepseek-ai/dsh-web-app. Linux support is now a separate provider
+// DSH keeps the shared Computer Use executor and the cua-runtime group
+// in @deepseek-ai/dsh-web-app. Linux support is a separate provider
 // package, @mooling0602/dsh-cua-linux, built from <backend-repo>/src/cua-linux.
 // This script:
 //

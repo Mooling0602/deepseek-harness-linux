@@ -1,4 +1,4 @@
-// DSH 0.4.0-alpha.2's settings service describes and writes only fields
+// The DSH settings service describes and writes only fields
 // marked volatile. The Linux provider owns saveScreenCaptureAuthorization and
 // declares it as a plain boolean that reloads the provider on change. The
 // packaged Desktop's preference UI writes that field without a remount, so the
