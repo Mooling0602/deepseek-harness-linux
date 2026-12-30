@@ -15,7 +15,7 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 **full_changelog!**
 
-## Unreleased
+## 0.4.1-alpha.1-1
 
 ### Updates
 
