@@ -19,18 +19,24 @@ DeepSeek Harness Linux 桌面软件包的发布说明。版本小节按从新到
 
 ### Updates
 
-- Updated the Linux desktop packages and the Nix Git and Desktop packages to DeepSeek Harness `0.4.1-alpha.1`. The bundled client upgrades Auto Review, simplifies session modes to Agent Mode and Chat Mode, lets Computer Use be toggled per agent preset, and opens plain-text sidebar previews in the code viewer. The npm-based Nix package remains on `0.4.0-rc.2` because `0.4.1-alpha.1` has not been published to npm.
-- Updated the Linux Computer Use plugin and its native helpers to [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74), matching the shared CUA provider in `0.4.1-alpha.1`. The `cua-linux` row no longer sets `agentPreset: ptc` explicitly. DSH still accepts `agentPreset` in existing configurations but no longer uses it to select an agent preset. Custom presets must add `@deepseek-ai/dsh-tool-cua` to enable Computer Use.
+- Updated the Linux desktop packages and the Nix Git and Desktop packages to DeepSeek Harness `0.4.1-alpha.1`. The bundled client upgrades Auto Review, simplifies session modes to Agent Mode and Chat Mode, lets Computer Use be toggled per agent preset, and opens plain-text sidebar previews in the code viewer. The npm-based Nix package follows `latest` (`0.4.0-rc.2` at the time of this update); `0.4.1-alpha.1` was published under `alpha`.
+- Updated the Linux Computer Use plugin and its native helpers to [38f7b71](https://github.com/Mooling0602/dsh-cua-linux/commit/38f7b716ac0c2747c1dc10d4268eb26f2a6daaf9), matching the shared CUA provider in `0.4.1-alpha.1`. DSH still accepts `agentPreset` in existing configurations but no longer uses it to select an agent preset. To keep `tools.cua` in a custom PTC preset, add `@deepseek-ai/dsh-tool-cua` with `config.exposedTool: cua`.
 
 ### Fixes
 
+- Existing Linux Computer Use connections now apply changes to **Save screen capture authorization** before the next request. Turning it off does not revoke system permission or stop an active stream. The permissions panel now distinguishes single-window capture from full-monitor capture ([dsh-cua-linux#2](https://github.com/Mooling0602/dsh-cua-linux/issues/2)).
 - Upstream `0.4.1-alpha.1` mounts the packaged runtime read-only inside the workspace-write Bubblewrap profile, fixing tool subprocesses in Linux AppImages. The Linux packaging now relies on that upstream fix and no longer carries a separate AppImage mount patch or `DSH_APPIMAGE_APPDIR` marker.
+- Fixed the `dsh` command installed by the AppImage so it loads the unpacked CLI instead of looking for a missing ASAR archive.
+- Debian prereleases now sort below the corresponding stable version, and Arch development builds sort below the first release. Only users who installed an earlier development build of this same alpha may need to explicitly install the lower Debian version or reinstall the Arch package.
 
 **中文：**
 
-- Linux 桌面包、Nix Git 与 Desktop 包更新至 DeepSeek Harness `0.4.1-alpha.1`。内置客户端改进自动审查、将会话模式简化为智能体模式与聊天模式、支持按 Agent 预设开关自动电脑操作，并让侧栏纯文本预览在代码查看器中打开。npm 版 Nix 包仍为 `0.4.0-rc.2`，因为 `0.4.1-alpha.1` 尚未发布到 npm。
-- Linux 电脑操作插件及其原生辅助程序更新至 [0800fad](https://github.com/Mooling0602/dsh-cua-linux/commit/0800fadd064e5d6df764138ac68969329dcccc74)，与 `0.4.1-alpha.1` 内置的共享 CUA 提供方版本一致。`cua-linux` 行不再显式设置 `agentPreset: ptc`。现有配置中的 `agentPreset` 字段仍受支持，但不再用于选择 Agent 预设。自定义预设需要添加 `@deepseek-ai/dsh-tool-cua` 才能启用电脑操作。
+- Linux 桌面包、Nix Git 与 Desktop 包更新至 DeepSeek Harness `0.4.1-alpha.1`。内置客户端改进自动审查、将会话模式简化为智能体模式与聊天模式、支持按 Agent 预设开关自动电脑操作，并让侧栏纯文本预览在代码查看器中打开。npm 版 Nix 包沿用本次更新时 `latest` 对应的 `0.4.0-rc.2`，`0.4.1-alpha.1` 已发布在 `alpha` 标签下。
+- Linux 电脑操作插件及其原生辅助程序更新至 [38f7b71](https://github.com/Mooling0602/dsh-cua-linux/commit/38f7b716ac0c2747c1dc10d4268eb26f2a6daaf9)，与 `0.4.1-alpha.1` 内置的共享 CUA 提供方版本一致。现有配置中的 `agentPreset` 字段仍受支持，但不再用于选择 Agent 预设。要在自定义 PTC 预设中保留 `tools.cua`，请添加 `@deepseek-ai/dsh-tool-cua` 并将 `config.exposedTool` 设为 `cua`。
+- 更改「保存屏幕捕获授权」后，Linux 电脑操作的已有连接会在下一次请求前应用新设置。关闭此选项不会撤销系统授权或中断正在进行的捕获。权限面板现在会区分单窗口截图和整屏捕获（[dsh-cua-linux#2](https://github.com/Mooling0602/dsh-cua-linux/issues/2)）。
 - 上游 `0.4.1-alpha.1` 在 workspace-write 的 Bubblewrap 配置中以只读方式挂载打包后的运行时目录，修复 Linux AppImage 中工具子进程无法启动的问题。本仓库现直接依赖上游修复，不再维护独立的 AppImage 挂载补丁或 `DSH_APPIMAGE_APPDIR` 标记。
+- 修复 AppImage 安装的 `dsh` 命令误查不存在的 ASAR 归档的问题，改为加载解包后的 CLI。
+- Debian 预发布包现在排在同版本正式包之前，Arch 开发包也低于首发包。只有此前安装过同一 alpha 旧开发包的用户，才可能需要在 Debian 上显式安装较低版本，或在 Arch 上重装同版本软件包。
 
 ## 0.4.0-rc.2-1
 

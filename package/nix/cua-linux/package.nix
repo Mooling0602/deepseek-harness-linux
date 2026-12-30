@@ -12,7 +12,7 @@ let
   manifest = lib.importJSON (source + "/package.json");
   driver = callPackage ./driver.nix { inherit cuaLinuxSrc; };
   typescript = callPackage ./typescript.nix { };
-  settingsPatch = ../../../src/cua-linux-settings-patch.mjs;
+  settingsCheck = ../../../src/check-cua-linux-settings.mjs;
   sharedName = "@deepseek-ai/dsh-cua";
   # The plugin imports the shared CUA package and its other direct dependencies
   # or Host peers. The provider copy is the writable Linux runtime image, whose
@@ -36,8 +36,6 @@ stdenvNoCC.mkDerivation {
     cp ${source}/package.json package.json
     cp ${source}/tsconfig.json tsconfig.json
     cp -r ${source}/src src
-    chmod -R u+w src
-    ${lib.getExe nodejs_24} ${settingsPatch} --source src
     ln -s ${provider} node_modules/@deepseek-ai/dsh-cua
     for name in ${lib.concatStringsSep " " directNames}; do
       mkdir -p "node_modules/$(dirname "$name")"
@@ -68,10 +66,8 @@ stdenvNoCC.mkDerivation {
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    cp ${sourceRoot + "/tests/test.mjs"} test.mjs
-    chmod u+w test.mjs
-    ${lib.getExe nodejs_24} ${settingsPatch} --test test.mjs
-    ${lib.getExe nodejs_24} --expose-internals test.mjs "$out"
+    ${lib.getExe nodejs_24} ${settingsCheck} "$out"
+    ${lib.getExe nodejs_24} --expose-internals ${sourceRoot + "/tests/test.mjs"} "$out"
   '';
   meta.platforms = [ "x86_64-linux" "aarch64-linux" ];
 }

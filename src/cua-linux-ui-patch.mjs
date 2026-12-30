@@ -1,8 +1,8 @@
-// DSH 0.4.0-alpha.2's shared Computer Use client renders only macOS and Windows
+// DSH's shared Computer Use client renders only macOS and Windows
 // permission states and the ui-cua preferences. The Linux driver reports
 // AT-SPI and Portal capability instead, and the Linux provider owns
-// saveScreenCaptureAuthorization in its own cua-linux Config schema. Marked
-// volatile by cua-linux-settings-patch.mjs, that field is served through the
+// saveScreenCaptureAuthorization in its own cua-linux Config schema. The
+// provider marks it volatile so that it is served through the
 // standard configForms service. Add the Linux status card, Linux setup copy,
 // a Linux-specific permissions introduction and one preference row that reads
 // and writes that form; take the row's title and description from the
@@ -31,14 +31,14 @@ export const cuaLinuxLanguages = Object.freeze(['en', 'zh', 'ja', 'es', 'fr', 'd
 const languages = cuaLinuxLanguages
 
 const linuxCopy = {
-  en: ['AT-SPI is available', 'AT-SPI is unavailable', 'Enable accessibility in your Linux desktop session, then retry.', 'Only accessible controls in approved apps are supported. Window capture is unavailable.'],
-  zh: ['AT-SPI 无障碍服务可用', 'AT-SPI 无障碍服务不可用', '请在当前 Linux 桌面会话中启用无障碍服务，然后重试。', '仅支持已授权应用通过无障碍接口提供的控件，暂不支持窗口截图。'],
-  ja: ['AT-SPI が利用可能です', 'AT-SPI が利用できません', 'Linux デスクトップでアクセシビリティを有効にしてから再試行してください。', '許可したアプリのアクセシブルな要素のみ操作できます。ウィンドウの撮影はできません。'],
-  es: ['AT-SPI disponible', 'AT-SPI no disponible', 'Activa la accesibilidad en el escritorio Linux y vuelve a intentarlo.', 'Solo se admiten controles accesibles de aplicaciones autorizadas. No se pueden capturar ventanas.'],
-  fr: ['AT-SPI disponible', 'AT-SPI indisponible', 'Activez l’accessibilité sur votre bureau Linux et réessayez.', 'Seuls les contrôles accessibles des applications autorisées sont pris en charge. La capture de fenêtres est indisponible.'],
-  de: ['AT-SPI verfügbar', 'AT-SPI nicht verfügbar', 'Aktiviere die Barrierefreiheit auf deinem Linux-Desktop und versuche es erneut.', 'Nur zugängliche Bedienelemente autorisierter Apps werden unterstützt. Fensteraufnahmen sind nicht verfügbar.'],
-  ru: ['AT-SPI доступен', 'AT-SPI недоступен', 'Включите специальные возможности рабочего стола Linux и попробуйте ещё раз.', 'Поддерживаются только доступные элементы управления разрешённых приложений. Снимки окон недоступны.'],
-  pt: ['AT-SPI disponível', 'AT-SPI indisponível', 'Ative a acessibilidade no ambiente Linux e tente novamente.', 'Somente controles acessíveis de aplicativos autorizados são compatíveis. Não é possível capturar janelas.'],
+  en: ['AT-SPI is available', 'AT-SPI is unavailable', 'Enable accessibility in your Linux desktop session, then retry.', 'Screen capture is unavailable. You can still use accessible controls in approved apps.'],
+  zh: ['AT-SPI 无障碍服务可用', 'AT-SPI 无障碍服务不可用', '请在当前 Linux 桌面会话中启用无障碍服务，然后重试。', '屏幕捕获不可用，仍可操作已授权应用通过无障碍接口提供的控件。'],
+  ja: ['AT-SPI が利用可能です', 'AT-SPI が利用できません', 'Linux デスクトップでアクセシビリティを有効にしてから再試行してください。', '画面キャプチャは利用できません。許可したアプリのアクセシブルな要素は操作できます。'],
+  es: ['AT-SPI disponible', 'AT-SPI no disponible', 'Activa la accesibilidad en el escritorio Linux y vuelve a intentarlo.', 'La captura de pantalla no está disponible. Puedes usar controles accesibles de aplicaciones autorizadas.'],
+  fr: ['AT-SPI disponible', 'AT-SPI indisponible', 'Activez l’accessibilité sur votre bureau Linux et réessayez.', 'La capture d’écran est indisponible. Les contrôles accessibles des applications autorisées restent disponibles.'],
+  de: ['AT-SPI verfügbar', 'AT-SPI nicht verfügbar', 'Aktiviere die Barrierefreiheit auf deinem Linux-Desktop und versuche es erneut.', 'Bildschirmaufnahme nicht verfügbar. Zugängliche Bedienelemente autorisierter Apps sind weiterhin verfügbar.'],
+  ru: ['AT-SPI доступен', 'AT-SPI недоступен', 'Включите специальные возможности рабочего стола Linux и попробуйте ещё раз.', 'Захват экрана недоступен. Можно управлять доступными элементами разрешённых приложений.'],
+  pt: ['AT-SPI disponível', 'AT-SPI indisponível', 'Ative a acessibilidade no ambiente Linux e tente novamente.', 'A captura de tela está indisponível. Os controles acessíveis de aplicativos autorizados continuam disponíveis.'],
 }
 
 const linuxCaptureCopy = {
@@ -50,6 +50,19 @@ const linuxCaptureCopy = {
   de: 'Einzelfensteraufnahme verfügbar. Wähle bei Nachfrage nur das angeforderte Fenster. Erlaube Systemmaus und -tastatur in den Einstellungen, um zu klicken und zu tippen.',
   ru: 'Доступен снимок одного окна. При запросе выбирайте только нужное окно. Разрешите системную мышь и клавиатуру в настройках, чтобы нажимать и вводить текст.',
   pt: 'A captura de uma janela está disponível. Se solicitado, selecione apenas a janela indicada. Permita o mouse e o teclado do sistema nas Preferências para clicar e digitar.',
+}
+
+// Older drivers only report aggregate availability. Never infer a capture
+// source from that bit, particularly on monitor-only Wayland portals.
+const linuxSourceCopy = {
+  en: ['Screen capture is available. The source type is unknown.', 'Visual captures the entire selected monitor, including other applications.'],
+  zh: ['屏幕捕获服务可用，未报告支持的来源类型。', '视觉模式会捕获所选显示器的整个画面，包括其他应用。'],
+  ja: ['画面キャプチャは利用できますが、対象の種類は不明です。', 'ビジュアルモードでは、他のアプリを含む選択したモニターの画面全体を撮影します。'],
+  es: ['La captura de pantalla está disponible. Se desconoce el tipo de fuente.', 'El modo visual captura todo el monitor seleccionado, incluidas otras aplicaciones.'],
+  fr: ['La capture d’écran est disponible. Le type de source est inconnu.', 'Le mode visuel capture tout l’écran sélectionné, y compris les autres applications.'],
+  de: ['Bildschirmaufnahme verfügbar. Die Art der Quelle ist unbekannt.', 'Der visuelle Modus erfasst den gesamten ausgewählten Bildschirm einschließlich anderer Anwendungen.'],
+  ru: ['Захват экрана доступен. Тип источника неизвестен.', 'Визуальный режим захватывает весь выбранный монитор, включая другие приложения.'],
+  pt: ['A captura de tela está disponível. O tipo de fonte é desconhecido.', 'O modo visual captura o monitor selecionado inteiro, incluindo outros aplicativos.'],
 }
 
 const linuxPermissionsIntroCopy = {
@@ -79,11 +92,12 @@ function readCaptureCopy(localeDir) {
 
 function localeEntries(language, copies) {
   const [linuxReady, linuxMissing, linuxEnable, linuxScope] = linuxCopy[language]
+  const [linuxCaptureAvailable, linuxMonitorCapture] = linuxSourceCopy[language]
   const copy = copies[language]
   const linuxPermissionsIntro = linuxPermissionsIntroCopy[language]
   assert.equal(typeof linuxPermissionsIntro, 'string', `cua-linux: missing ${language} Linux permission introduction`)
   return JSON.stringify({
-    linuxReady, linuxMissing, linuxEnable, linuxScope,
+    linuxReady, linuxMissing, linuxEnable, linuxScope, linuxCaptureAvailable, linuxMonitorCapture,
     linuxCapture: linuxCaptureCopy[language],
     linuxPermissionsIntro,
     saveCaptureAuthorizationTitle: copy.title,
@@ -96,10 +110,16 @@ function localeEntries(language, copies) {
 // card with a retry action rather than the macOS permission rows.
 const linuxStatus = `function LinuxStatus({system,error,busy,refresh,t}) {
   const ready = error === null && system.accessibility;
+  const detailed = typeof system.windowCapture === "boolean" && typeof system.monitorCapture === "boolean";
+  const windowCapture = detailed && system.windowCapture === true;
+  const monitorCapture = detailed && system.monitorCapture === true;
   return (0,react_jsx_runtime.jsxs)("div", {className:PermissionPanel_module_css_default.permission, children:[
     (0,react_jsx_runtime.jsxs)("div", {role:"status", children:[
       (0,react_jsx_runtime.jsx)("strong", {children:error !== null ? t("unknown") : t(ready ? "linuxReady" : "linuxMissing")}),
-      (0,react_jsx_runtime.jsx)("p", {children:t(!ready ? "linuxEnable" : system.screenRecording ? "linuxCapture" : "linuxScope")})
+      !ready && (0,react_jsx_runtime.jsx)("p", {children:t("linuxEnable")}),
+      ready && windowCapture && (0,react_jsx_runtime.jsx)("p", {children:t("linuxCapture")}),
+      error === null && monitorCapture && (0,react_jsx_runtime.jsx)("p", {children:t("linuxMonitorCapture")}),
+      ready && !windowCapture && !monitorCapture && (0,react_jsx_runtime.jsx)("p", {children:t(!detailed && system.screenRecording ? "linuxCaptureAvailable" : "linuxScope")})
     ]}),
     !ready && error === null && (0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
       size:"sm", variant:"outline", disabled:busy, onClick:refresh, children:t("retry")
@@ -207,7 +227,7 @@ export function assertCuaLinuxUi(providerDir, localeDir) {
   assert.ok(manifest.version.startsWith('0.4.1-'), `cua-linux: review Linux preference UI compatibility for ${manifest.version}`)
   const copies = readCaptureCopy(localeDir)
   const client = readFileSync(join(providerDir, 'lib', 'client.js'), 'utf8')
-  assert.ok(client.includes('function LinuxStatus(') && client.includes('case`linux`:return system.accessibility;'),
+  assert.ok(client.includes(linuxStatus) && client.includes('case`linux`:return system.accessibility;'),
     'cua-linux: shared CUA client is missing the Linux permission status UI')
   assert.ok(client.includes('observed?.platform===`linux`?(0,react_jsx_runtime.jsx)(LinuxStatus,{system:observed,error:state.system.error,busy,refresh,t})'),
     'cua-linux: shared CUA permission panel does not handle Linux')

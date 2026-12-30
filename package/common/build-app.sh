@@ -151,7 +151,7 @@ patch_source() {
   # dsh tree: an app.asar archive in the upstream layout, the application
   # directory itself in this unpacked layout. Accept both so the packaged CLI
   # keeps finding resources/runtime.
-  node "$here/host-cli-patch.mjs" "$src/apps/desktop-host/src/cli.ts"
+  node "$here/host-cli-patch.mjs" "$src/apps/desktop-host/src/cli.ts" "$src/apps/desktop/cli/dsh"
 
   # Upstream's desktop packaging accepts linux-x64 only; the primary-runtime
   # lock and native/system packages already ship arm64.
@@ -233,6 +233,7 @@ if [ "${DSH_PACKAGE_CUA:-1}" = "1" ]; then
   fi
   node --expose-internals "$here/cua-linux.mjs" "$out/linux-unpacked" \
     "$cua_dir" "$src/packages/computer-use/cua" "$work/cua-work" "$tsc"
+  node "$here/test-cua-permissions.mjs" "$app/dsh/node_modules/@deepseek-ai/dsh-cua"
 else
   echo "build-app: skipping the Linux Computer Use backend (DSH_PACKAGE_CUA=0)"
 fi

@@ -28,9 +28,10 @@ case "$arch" in
   arm64) deb_arch=arm64; arch_label=aarch64 ;;
 esac
 
-# Debian's native revision component carries the downstream build number. The
-# upstream version stays literal and the payload keeps its official version.
-deb_version=$version
+# Debian sorts '~' before the end of a version, so 0.4.1~alpha.1-1 upgrades
+# to 0.4.1-1. Only translate the first prerelease separator in control data;
+# the artifact name and payload still use the official spelling.
+deb_version=${version/-/\~}
 if [ -n "$RELEASE_BUILD_NUMBER" ]; then
   deb_version=$deb_version-$RELEASE_BUILD_NUMBER
 fi

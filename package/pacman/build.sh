@@ -36,9 +36,9 @@ if [ "$pkgver" != "$version" ]; then
   pre=${version#*-}
   pkgver=$pkgver${pre//./}
 fi
-# Arch's native pkgrel carries the downstream build number. Keep 1 for
-# unreleased development builds, which have no downstream build number yet.
-pkgrel=${RELEASE_BUILD_NUMBER:-1}
+# Reserve pkgrel 0 for development packages. Omitting it would make vercmp
+# ignore the revision when comparing with the first downstream release (-1).
+pkgrel=${RELEASE_BUILD_NUMBER:-0}
 
 stage=$work/pacman/deepseek-harness
 bash "$root/package/common/stage-tree.sh" "$app" "$stage"

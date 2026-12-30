@@ -98,7 +98,7 @@ package/tarball/build.sh   # package/out/deepseek-harness-<artifact-version>-lin
 | `package/common/arch.sh` | 从 payload 的 ELF 启动器读取架构 |
 | `package/common/release.sh` | 校验发布版本并生成统一附件名与原生包修订字段 |
 | `package/common/stage-tree.sh` | 把 payload 布置成 `/opt/deepseek-harness` 目录树 |
-| `package/common/host-cli-patch.mjs` | 让打包后的 Host CLI 找到解包布局中的运行时 |
+| `package/common/host-cli-patch.mjs` | 让终端启动器找到解包后的 Host CLI，并让 CLI 找到内置运行时 |
 | `package/common/linux-target-patch.mjs` | 把固定的上游打包脚本扩展到 linux-arm64，并接入 arm64 的 sharp 后端 |
 | `package/common/build-commit-patch.mjs` | 让固定的上游打包脚本在源码归档构建中接受构建提交版本 |
 | `package/common/cua-linux.mjs` | 编译外部 `@mooling0602/dsh-cua-linux` 插件及其两个原生 helper，安装到 payload，适配共享 CUA 提供方的 Linux 权限校验与屏幕捕获偏好，并把该插件加入 `dsh-web-app` 的 `cua-runtime` 分组 |
@@ -116,6 +116,19 @@ AppImage 和[压缩包](#压缩包安装)均无法声明依赖，电脑操作功
 
 电脑操作只服务当前登录桌面。自定义智能体预设需要添加 `@deepseek-ai/dsh-tool-cua` 才能启用电脑操作；内置预设已在支持的场景中启用它。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 portal 截图。Visual 是 best-effort 路径：按标题或应用 ID 匹配新窗口，并在每次驱动连接中截取由用户选择的一个 portal 显示器串流，不能证明应用归属。Visual 激活是后端 best-effort 请求，指针和键盘输入通过全局 best-effort `uinput` 发出；显式系统输入每次调用都需要 `useSystemInput: true`，严格的 AT-SPI 前台核验需要受支持的 X11 EWMH 或 wlroots 后端。插件的 `saveScreenCaptureAuthorization` 选项（默认关闭）会请求 Portal 持久保存该输出选择，并以 Portal 的不透明恢复令牌存储，客户端把它显示为「保存屏幕捕获授权」。提供方按渐进披露方式使用共享的 `computer-use` 技能，不再注册独立的 Linux 技能；详细行为见[插件 README](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
 
+### 迁移自定义预设
+
+要在自定义 PTC 预设的 `run_code` 中继续使用 `tools.cua`，请在 `config.plugins` 中添加或更新以下条目：
+
+```yaml
+- id: tool-cua
+  name: '@deepseek-ai/dsh-tool-cua'
+  config:
+    exposedTool: cua
+```
+
+只添加插件时，默认入口是 `cua_run_code`。传统模式可显式设置 `exposedTool: cua_run_code`。如果预设是从聊天模式复制的，还要把所选工具名加入原生工具白名单。
+
 ## Linux 补丁
 
 `build-app.sh` 会像 Nix 包一样，把 `src/` 下的行为补丁应用到组装好的 payload 上：
@@ -124,7 +137,7 @@ AppImage 和[压缩包](#压缩包安装)均无法声明依赖，电脑操作功
 - `desktop-window-glass.mjs`：上游只在 macOS 实现的半透明窗口与玻璃样式，并补上 0.4 AppFrame 中会挡住模糊的新增图层。
 - `desktop-menu-locale.mjs`：Linux 上本地化的编辑菜单与右键菜单（上游现在自行本地化退出项）。
 - `desktop-titlebar.mjs`：在平铺合成器下隐藏 0.4 Linux 自绘标题栏，以及欢迎窗口的标题栏行与窗口按钮。`DSH_DESKTOP_TITLEBAR=auto` 自动识别已知的平铺合成器，`hide` 强制隐藏，`show` 保留上游标题栏。
-- `package/common/cua-linux.mjs`（使用 `src/cua-linux-patch.mjs` 中的共享组合辅助函数、`src/cua-linux-permissions-patch.mjs` 中的权限 schema 补丁与 `src/cua-linux-ui-patch.mjs` 中的客户端界面补丁；Nix 打包器的 `src/desktop-cua-linux.mjs` 应用相同集成）：按 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 `src/cua-linux/` 包布局构建外部插件。Cargo 把 `dsh-cua-atspi` 与 `dsh-cua-ui` helper 直接编译到插件的 `bin/`；工作区的 TypeScript 编译器生成插件的 `lib/`，包括 `index.js`、`guidance.js` 与 `native-runtime.js`。插件以 `@mooling0602/dsh-cua-linux` 名称连同本地化资源安装，并解析 payload 中唯一的共享 `@deepseek-ai/dsh-cua` 实例。构建会拒绝共享 CUA 依赖与已安装 provider 版本不匹配的插件 pin。共享 CUA 提供方只做两处小适配：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host 端的判别联合以及生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 增加 Linux 状态卡片、Linux 专用权限说明、八种客户端语言的 Linux 就绪与设置文案，并把插件的 `saveScreenCaptureAuthorization` 设置显示为「偏好设置」开关，写入 `cua-linux` 配置条目。开关的标题和说明来自插件全部八份 locale（`en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt`）；缺少任一语言的文案会使补丁失败。构建副本把该配置字段标记为 volatile，在生成原生启动配置时读取其当前值，并适配插件的安装检查。应用授权、操作参数 schema 与原生协议保持上游原样。打包允许 Linux 通过 `ui-cua` 检查，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `cua-linux` 行；30 秒截图超时与 `saveScreenCaptureAuthorization: false` 来自插件默认值。插件不再注册独立的 Linux 技能，也不包含虚拟屏模块。DSH 默认启用内置的「自动电脑操作」插件。
+- `package/common/cua-linux.mjs`（使用 `src/cua-linux-patch.mjs` 中的共享组合辅助函数、`src/cua-linux-permissions-patch.mjs` 中的权限 schema 补丁与 `src/cua-linux-ui-patch.mjs` 中的客户端界面补丁；Nix 打包器的 `src/desktop-cua-linux.mjs` 应用相同集成）：按 [dsh-cua-linux](https://github.com/Mooling0602/dsh-cua-linux) 的 `src/cua-linux/` 包布局构建外部插件。Cargo 把 `dsh-cua-atspi` 与 `dsh-cua-ui` helper 直接编译到插件的 `bin/`；工作区的 TypeScript 编译器生成插件的 `lib/`，包括 `index.js`、`guidance.js` 与 `native-runtime.js`。插件以 `@mooling0602/dsh-cua-linux` 名称连同本地化资源安装，并解析 payload 中唯一的共享 `@deepseek-ai/dsh-cua` 实例。构建会拒绝共享 CUA 依赖与已安装 provider 版本不匹配的插件 pin。共享 CUA 提供方只做两处小适配：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host 端的判别联合以及生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 增加 Linux 状态卡片、Linux 专用权限说明、八种客户端语言的 Linux 就绪与设置文案，并把插件的 `saveScreenCaptureAuthorization` 设置显示为「偏好设置」开关，写入 `cua-linux` 配置条目。开关的标题和说明来自插件全部八份 locale（`en`、`zh`、`ja`、`es`、`fr`、`de`、`ru`、`pt`）；缺少任一语言的文案会使补丁失败。插件自身将该字段标记为 volatile。打包时校验初始 `hello` 值，以及设置变化后已有连接在下一次请求前发送的 `capturePolicy` 帧，不改写插件源码或测试。应用授权、操作参数 schema 与原生协议保持上游原样。打包允许 Linux 通过 `ui-cua` 检查，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `cua-linux` 行；30 秒截图超时与 `saveScreenCaptureAuthorization: false` 来自插件默认值。插件不再注册独立的 Linux 技能，也不包含虚拟屏模块。DSH 默认启用内置的「自动电脑操作」插件。
 
 当上游包布局或 bundle 补丁锚点不再匹配补丁脚本时构建会失败，因此上游升级不会悄悄丢失某个行为。
 
