@@ -1,5 +1,5 @@
 // Run this file with the final AppImage as Node, not with the host's Node.
-// CI can test the launcher without FUSE; the full probe requires a real mount.
+// Extraction exercises the packaged argument builder; only FUSE runs bwrap.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const root = dirname(process.execPath)
+const extracted = process.argv[2] === '--extracted'
+assert.deepEqual(process.argv.slice(2), extracted ? ['--extracted'] : [])
 const resources = join(root, 'resources')
 const runtime = join(resources, 'runtime')
 const expected = JSON.parse(readFileSync(new URL('../common/version.json', import.meta.url))).version
@@ -20,14 +22,25 @@ try {
   assert.equal(execFileSync(cli, ['--version'], options).trim(), expected)
   console.log(`AppImage CLI: ${expected}`)
 
-  if (process.argv[2] !== '--cli-only') {
+  // Both launch modes must exercise the runtime that the private /tmp hides.
+  assert.match(root, /^\/tmp\/.+/)
+  const module = join(resources, 'app/dsh/node_modules/@deepseek-ai/dsh-util-bwrap/lib/index.js')
+  const { bwrapRunnerArgv } = await import(pathToFileURL(module))
+  const [program, ...args] = bwrapRunnerArgv({ mode: 'workspace-write', workspaceRoot: workspace })
+  assert.equal(program, 'bwrap')
+  const tmp = args.indexOf('--tmpfs')
+  assert.notEqual(tmp, -1, 'missing private /tmp')
+  assert.deepEqual(args.slice(tmp), [
+    '--tmpfs', '/tmp',
+    '--ro-bind', root, root,
+    '--bind', workspace, workspace,
+  ])
+  console.log('workspace-write arguments: private /tmp, read-only runtime, writable workspace')
+
+  if (!extracted) {
     assert.match(root, /^\/tmp\/\.mount_/)
     assert.ok(readFileSync('/proc/self/mountinfo', 'utf8').split('\n').some(line =>
       line.split(' ')[4] === root && line.includes(' - fuse')), 'expected a FUSE mount')
-    const module = join(resources, 'app/dsh/node_modules/@deepseek-ai/dsh-util-bwrap/lib/index.js')
-    const { bwrapRunnerArgv } = await import(pathToFileURL(module))
-    const [program, ...args] = bwrapRunnerArgv({ mode: 'workspace-write', workspaceRoot: workspace })
-    assert.ok(args.some((arg, i) => arg === '--ro-bind' && args[i + 1] === root && args[i + 2] === root))
     const deps = join(runtime, 'primary-runtime/dependencies')
     execFileSync(program, [...args, '--', 'sh', '-ec', `
       test ! -w "$1"

@@ -196,8 +196,8 @@ jobs:
       - name: Build AppImage
         run: |
           bash package/appimage/build.sh payload/linux-unpacked package/out
-      - name: Verify the final AppImage CLI without requiring FUSE
-        run: APPIMAGE_EXTRACT_AND_RUN=1 ELECTRON_RUN_AS_NODE=1 package/out/*.AppImage "$PWD/package/appimage/test-runtime.mjs" --cli-only
+      - name: Verify AppImage CLI and workspace-write mount order without FUSE
+        run: TMPDIR=/tmp APPIMAGE_EXTRACT_AND_RUN=1 ELECTRON_RUN_AS_NODE=1 package/out/*.AppImage "$PWD/package/appimage/test-runtime.mjs" --extracted
       - uses: actions/upload-artifact@v7
         with:
           name: appimage-${{ matrix.arch }}

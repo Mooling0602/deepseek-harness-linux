@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { Writable } from 'node:stream'
+import { createInterface } from 'node:readline'
+import { Transform } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export function checkCaptureSource(dir) {
@@ -26,25 +27,39 @@ export async function checkCaptureChannel(dir) {
     indicator: false, saveScreenCaptureAuthorization: { get: () => enabled },
   })
   const frames = []
-  const pipe = new Writable({
-    write(data, _, done) {
-      frames.push(...data.toString().trim().split('\n').map(line => JSON.parse(line)))
+  // Only requests have replies. A policy change can share a write with the
+  // request, but must never consume a request ID or produce its own reply.
+  const pipe = new Transform({
+    transform(data, _, done) {
+      for (const line of data.toString().trim().split('\n')) {
+        const frame = JSON.parse(line)
+        frames.push(frame)
+        if (frame.method === 'permissionStatus') {
+          assert.equal(typeof frame.id, 'string')
+          this.push(JSON.stringify({ id: frame.id, result: {} }) + '\n')
+        }
+      }
       done()
     },
   })
-  const child = { stdin: pipe, done: Promise.resolve(), terminate() { pipe.destroy() } }
-  const channel = createChannel({ subprocess: { spawn: () => child } }, { screenshotTimeoutMs: 1000, timeoutMs: 1000 })
+  const child = { stdin: pipe, stdout: pipe, done: Promise.resolve(), terminate() { pipe.destroy() } }
+  const limits = { axTimeoutMs: 500, maxResponseBytes: 1048576, screenshotTimeoutMs: 1000 }
+  const channel = createChannel({ subprocess: { spawn: () => child } }, { ...limits, timeoutMs: 2000 })
   try {
-    const hello = frames.shift()
-    assert.equal(hello.type, 'hello')
-    assert.equal(hello.config.saveScreenCaptureAuthorization, true)
-    for (const [id, next] of [false, false, true].entries()) {
-      const request = { id, method: 'permissionStatus', params: {} }
+    const replies = createInterface({ input: channel.stdout })[Symbol.asyncIterator]()
+    assert.deepEqual(frames.splice(0), [{
+      type: 'hello', protocol: 1,
+      config: { ...limits, indicator: false, saveScreenCaptureAuthorization: true },
+    }])
+    for (const [id, next] of [true, false, false, true].entries()) {
+      const request = { id: String(id), method: 'permissionStatus', params: {} }
       const changed = enabled !== next
       enabled = next
       await new Promise((resolve, reject) => channel.stdin.write(JSON.stringify(request) + '\n', error => error ? reject(error) : resolve()))
-      if (changed) assert.deepEqual(frames.shift(), { type: 'capturePolicy', saveScreenCaptureAuthorization: next })
-      assert.deepEqual(frames.splice(0), [request])
+      const policy = { type: 'capturePolicy', saveScreenCaptureAuthorization: next }
+      assert.deepEqual(frames.splice(0), changed ? [policy, request] : [request])
+      const reply = JSON.parse((await replies.next()).value)
+      assert.equal(reply.id, request.id)
     }
   } finally {
     channel.close()
