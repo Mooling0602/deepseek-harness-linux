@@ -1,19 +1,27 @@
 #!/usr/bin/env node
-// Make the packaged Host CLI find resources/runtime in the unpacked layout.
+// Make the launcher find the unpacked Host CLI and the CLI find resources/runtime.
 //
 // The upstream Desktop ships the dsh tree inside resources/app.asar, and the
 // CLI locates its bundled runtime beside that archive: app.asar/dsh -> parent
 // app.asar -> resources/runtime. This project builds with asar disabled so the
 // Linux patches can rewrite resources/app/lib/main.js, which puts the dsh tree
 // at resources/app/dsh; the same rule then points at resources/app/runtime,
-// which does not exist. Accept the application directory as one more archive
-// parent, leaving the upstream branch untouched for asar builds.
+// which does not exist. Leave the Host's upstream branch intact for asar builds.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const path = process.argv[2]
-if (path === undefined) {
-  console.error('host-cli-patch: usage: host-cli-patch.mjs <desktop-host/src/cli.ts>')
+const [path, launcherPath] = process.argv.slice(2)
+if (!path || !launcherPath) {
+  console.error('host-cli-patch: usage: host-cli-patch.mjs <desktop-host/src/cli.ts> <desktop/cli/dsh>')
   process.exit(1)
+}
+
+// prepareDesktopCli copies this script verbatim. Accept an already patched
+// work tree, but fail on a missing or ambiguous entry point.
+const launcher = readFileSync(launcherPath, 'utf8')
+const entry = '$resources/app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'
+const unpacked = launcher.replace(entry.replace('/app/', '/app.asar/'), entry)
+if (unpacked.split(entry).length !== 2 || unpacked.includes('$resources/app.asar/')) {
+  throw new Error('host-cli-patch: unexpected Desktop CLI launcher layout')
 }
 
 let source = readFileSync(path, 'utf8')
@@ -38,4 +46,5 @@ if (!source.includes(patched)) {
   source = source.replace(anchor, patched)
 }
 writeFileSync(path, source)
+writeFileSync(launcherPath, unpacked)
 console.log('build-app: Host CLI accepts the unpacked application directory')

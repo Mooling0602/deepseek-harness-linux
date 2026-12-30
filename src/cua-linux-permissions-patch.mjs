@@ -1,8 +1,6 @@
-// DSH 0.4.0-alpha.2's shared Computer Use provider accepts native permission
-// observations only for macOS and Windows. The Linux driver reports its own
-// shape instead:
-//
-//   { platform: 'linux', accessibility, screenRecording, helper: { name: 'AT-SPI' } }
+// Linux permissionStatus reports screenRecording for any capture source.
+// Older drivers omit the two source flags. getCapabilities.permissions is a
+// separate, shared protocol and must not acquire Linux-specific fields.
 //
 // Teach the host-side permission schema and every generated Typert codec that
 // same variant. The client UI, status copy and capture preference are handled
@@ -15,7 +13,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const providerName = '@deepseek-ai/dsh-cua'
-const providerVersionPrefix = '0.4.0-'
+const providerVersionPrefix = '0.4.1-'
 
 function replace(source, anchor, value, file, expected = 1) {
   const parts = source.split(anchor)
@@ -25,16 +23,17 @@ function replace(source, anchor, value, file, expected = 1) {
   return parts.join(value)
 }
 
-// The Linux permission state as emitted by the driver. systemInput is a legacy
-// extra that the shared host does not consume; Zod object schemas strip it.
+// Use one schema for the native observation and both generated method results.
 const linuxZod = `z.object({
-  'platform': z.literal("linux"),
-  'accessibility': z.boolean(),
-  'screenRecording': z.boolean(),
-  'helper': z.object({
-  'name': z.literal("AT-SPI"),
-}),
+  platform: z.literal("linux"),
+  accessibility: z.boolean(),
+  screenRecording: z.boolean(),
+  windowCapture: z.boolean().optional(),
+  monitorCapture: z.boolean().optional(),
+  helper: z.object({ name: z.literal("AT-SPI") }),
 })`
+const linuxZodBundled = linuxZod.replaceAll('z.', 'zod.z.')
+const linuxType = "{ platform: 'linux'; accessibility: boolean; screenRecording: boolean; windowCapture?: boolean; monitorCapture?: boolean; helper: { name: 'AT-SPI' }; }"
 
 const linuxJSON = JSON.stringify({
   type: 'object',
@@ -42,6 +41,8 @@ const linuxJSON = JSON.stringify({
     platform: { type: 'string', const: 'linux' },
     accessibility: { type: 'boolean' },
     screenRecording: { type: 'boolean' },
+    windowCapture: { type: 'boolean' },
+    monitorCapture: { type: 'boolean' },
     helper: {
       type: 'object',
       properties: { name: { type: 'string', const: 'AT-SPI' } },
@@ -52,9 +53,6 @@ const linuxJSON = JSON.stringify({
   required: ['platform', 'accessibility', 'screenRecording', 'helper'],
   additionalProperties: true,
 })
-
-const linuxZodBundled = 'zod.z.object({"platform":zod.z.literal(`linux`),"accessibility":zod.z.boolean(),"screenRecording":zod.z.boolean(),"helper":zod.z.object({"name":zod.z.literal(`AT-SPI`)})})'
-const linuxJSONBundled = '{"type":`object`,"properties":{"platform":{"type":`string`,"const":`linux`},"accessibility":{"type":`boolean`},"screenRecording":{"type":`boolean`},"helper":{"type":`object`,"properties":{"name":{"type":`string`,"const":`AT-SPI`}},"required":[`name`],"additionalProperties":true}},"required":[`platform`,`accessibility`,`screenRecording`,`helper`],"additionalProperties":true}'
 
 // Both requestPermission and systemStatus return CuaSystemPermissionState.
 // Insert the Linux variant into both generated codecs and both JSON descriptors.
@@ -71,9 +69,8 @@ function remote(source, bundled, file) {
   const darwinJSON = bundled
     ? '{"type":`object`,"properties":{"platform":{"type":`string`,"const":`darwin`}'
     : '{"type":"object","properties":{"platform":{"type":"string","const":"darwin"}'
-  const linuxDescriptor = bundled ? linuxJSONBundled : linuxJSON
   return replace(source, jsonPrefix + darwinJSON,
-    `${jsonPrefix}${linuxDescriptor},${darwinJSON}`, file, 2)
+    `${jsonPrefix}${linuxJSON},${darwinJSON}`, file, 2)
 }
 
 /**
@@ -100,9 +97,8 @@ export function applyCuaLinuxPermissions(providerDir) {
   }
 
   edit('index.js', source => {
-    const anchor = 'const systemPermissions = z.discriminatedUnion("platform", [z.object({\n\tplatform: z.literal("darwin"),'
-    const linux = 'const systemPermissions = z.discriminatedUnion("platform", [z.object({\n\tplatform: z.literal("linux"),\n\taccessibility: z.boolean(),\n\tscreenRecording: z.boolean(),\n\thelper: z.object({ name: z.literal("AT-SPI") })\n}), z.object({\n\tplatform: z.literal("darwin"),'
-    return replace(source, anchor, linux, 'index.js')
+    const anchor = 'const systemPermissions = z.discriminatedUnion("platform", ['
+    return replace(source, anchor, `${anchor}${linuxZod}, `, 'index.js')
   })
 
   // The production runtime omits TypeScript declarations while the full Nix
@@ -110,17 +106,15 @@ export function applyCuaLinuxPermissions(providerDir) {
   // the copied tree stays internally consistent; runtime code uses index.js.
   if (existsSync(join(providerDir, 'lib', 'types', 'access.js'))) {
     edit('types/access.js', source => {
-      const anchor = "const systemPermissions = z.discriminatedUnion('platform', [z.object({\n        platform: z.literal('darwin'),"
-      const linux = "const systemPermissions = z.discriminatedUnion('platform', [z.object({\n        platform: z.literal('linux'), accessibility: z.boolean(), screenRecording: z.boolean(),\n        helper: z.object({ name: z.literal('AT-SPI') }),\n    }), z.object({\n        platform: z.literal('darwin'),"
-      return replace(source, anchor, linux, 'types/access.js')
+      const anchor = "const systemPermissions = z.discriminatedUnion('platform', ["
+      return replace(source, anchor, `${anchor}${linuxZod}, `, 'types/access.js')
     })
   }
 
   edit('typert.host.js', source => {
     source = remote(source, false, 'typert.host.js')
     const anchor = '"declaration": "export type CuaSystemPermissionState = '
-    const linux = "{ platform: 'linux'; accessibility: boolean; screenRecording: boolean; helper: { name: 'AT-SPI' }; } | "
-    return replace(source, anchor, anchor + linux, 'typert.host.js')
+    return replace(source, anchor, `${anchor}${linuxType} | `, 'typert.host.js')
   })
   edit('typert.remote-client.js', source => remote(source, false, 'typert.remote-client.js'))
   edit('client.js', source => remote(source, true, 'client.js'))
@@ -128,9 +122,8 @@ export function applyCuaLinuxPermissions(providerDir) {
   const declaration = join(providerDir, 'lib', 'types', 'access-types.d.ts')
   if (existsSync(declaration)) {
     edit('types/access-types.d.ts', source => {
-      const anchor = "export type CuaSystemPermissionState = {\n    platform: 'darwin';"
-      const linux = "export type CuaSystemPermissionState = {\n    platform: 'linux';\n    accessibility: boolean;\n    screenRecording: boolean;\n    helper: {\n        name: 'AT-SPI';\n    };\n} | {\n    platform: 'darwin';"
-      return replace(source, anchor, linux, 'types/access-types.d.ts')
+      const anchor = 'export type CuaSystemPermissionState = '
+      return replace(source, anchor, `${anchor}${linuxType} | `, 'types/access-types.d.ts')
     })
   }
 
@@ -151,34 +144,27 @@ export function assertCuaLinuxPermissions(providerDir) {
     `cua-linux: review Linux permission compatibility for ${manifest.version}`)
   const read = file => readFileSync(join(providerDir, 'lib', file), 'utf8')
 
-  const host = read('index.js')
-  assert.equal(host.split('platform: z.literal("linux")').length - 1, 1,
-    'cua-linux: shared CUA provider is missing the Linux host permission variant')
-  assert.ok(host.includes('helper: z.object({ name: z.literal("AT-SPI") })'),
-    'cua-linux: shared CUA provider lost the Linux AT-SPI helper shape')
+  assert.ok(read('index.js').includes(`const systemPermissions = z.discriminatedUnion("platform", [${linuxZod},`),
+    'cua-linux: host permission schema lost the Linux capture fields')
 
-  for (const file of ['typert.host.js', 'typert.remote-client.js']) {
+  for (const file of ['typert.host.js', 'typert.remote-client.js', 'client.js']) {
     const source = read(file)
-    assert.equal(source.split("'platform': z.literal(\"linux\")").length - 1, 2,
+    const schema = file === 'client.js' ? linuxZodBundled : linuxZod
+    assert.equal(source.split(schema).length - 1, 2,
       `cua-linux: ${file} does not accept Linux permission results in both codecs`)
-    assert.equal(source.split('"const":"linux"').length - 1, 2,
+    assert.equal(source.split(linuxJSON).length - 1, 2,
       `cua-linux: ${file} does not describe Linux permission results in both JSON schemas`)
   }
-  assert.ok(read('typert.host.js').includes("{ platform: 'linux'; accessibility: boolean; screenRecording: boolean; helper: { name: 'AT-SPI' }; }"),
+  const declaration = `export type CuaSystemPermissionState = ${linuxType} | `
+  assert.ok(read('typert.host.js').includes(declaration),
     'cua-linux: shared CUA host declaration lost the Linux permission type')
 
-  const client = read('client.js')
-  assert.equal(client.split('zod.z.literal(`linux`)').length - 1, 2,
-    'cua-linux: bundled CUA client does not accept Linux permission results in both codecs')
-  assert.equal(client.split('"const":`linux`').length - 1, 2,
-    'cua-linux: bundled CUA client does not describe Linux permission results in both JSON schemas')
-
   if (existsSync(join(providerDir, 'lib', 'types', 'access.js'))) {
-    assert.ok(read('types/access.js').includes("platform: z.literal('linux')"),
+    assert.ok(read('types/access.js').includes(`const systemPermissions = z.discriminatedUnion('platform', [${linuxZod},`),
       'cua-linux: shared CUA tsc output does not include the Linux permission variant')
   }
   if (existsSync(join(providerDir, 'lib', 'types', 'access-types.d.ts'))) {
-    assert.ok(read('types/access-types.d.ts').includes("    platform: 'linux';"),
+    assert.ok(read('types/access-types.d.ts').includes(declaration),
       'cua-linux: shared CUA permission types do not include Linux')
   }
 }

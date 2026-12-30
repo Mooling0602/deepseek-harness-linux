@@ -8,35 +8,40 @@ English · [简体中文](README_zh_CN.md) · [Nix guide](../README.md)
 repacked for Linux. Upstream ships installers for Windows and macOS only; this
 package produces the equivalent runtime tree for `x86_64-linux` and `aarch64-linux`.
 
-Current version: 0.4.0-rc.2 (follows [`deepseek-harness-git`](../git)).
+Current version: 0.4.1-alpha.1 (follows [`deepseek-harness-git`](../git)).
 
 From the repository root, run `nix run .#deepseek-harness-desktop`. See the [Nix guide](../README.md#run-without-installing) to run a release without a checkout.
 
 ## What this is
 
-Upstream's Desktop target is an Electron application whose packaging pipeline
-(`apps/desktop/scripts/`, `electron-builder`) supports `win-x64`,
-`mac-arm64` and `mac-x64`. The restriction is entirely in that packaging
-layer: `resolveDesktopBuildTarget` rejects any other target, and the
-surrounding scripts download Windows/macOS-specific signing and installer
-tooling. The application's runtime code contains no platform assumption for
-Linux beyond what Electron itself provides.
+Upstream Desktop packaging supports `linux-x64`, `win-x64`, `win-arm64`, `mac-x64` and `mac-arm64`. This repository adds `linux-arm64` to the distribution build. Nix assembles both Linux architectures separately, without running `electron-builder`.
 
 This package therefore **rebuilds only the assembly step**. It takes the already-built application from `deepseek-harness-git` (the same `lib/`, `renderer/` and workspace packages upstream's build produces), pairs it with nixpkgs' Electron, and writes the resource tree that `app.getAppPath()`/`process.resourcesPath` expect. No upstream source file is touched and nothing is recompiled. In addition to the Desktop-only Computer use backend and built-in plugin wiring, the bundled Desktop shell receives Linux patches applied at install time from the repository's [`src/`](../../../src) directory: five shell-patch anchors in `desktop-shell-patch.mjs` on the main process, two window-glass patches from `desktop-window-glass.mjs` and two menu-locale patches from `desktop-menu-locale.mjs` on the same file, and one titlebar anchor in each preload from `desktop-titlebar.mjs` (see below).
 
-The result behaves like the official desktop build: it starts a local dsh
-server, opens the desktop window, and reads the same skill, pnpm and
-primary-runtime payloads from `resources/runtime/`.
+The app starts a local dsh server, opens the desktop window and reads skills, pnpm and the primary runtime from `resources/runtime/`. The distribution build applies upstream's [Electron focus patch](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/apps/desktop/packaging/electron-focus-patch/patch.ts) on Linux x64 only. Nix uses a different Electron build from nixpkgs and skips that binary-specific patch. Do not assume that an embedded page receiving background input or `Page.bringToFront` will preserve keyboard focus on every desktop.
 
 ## Computer use on Linux
 
 DSH enables the built-in **Computer use** plugin by default (`ui-cua.enabled` is `true`). You can turn it off in **Plugins → Built-in plugin settings → Computer use**. The Linux desktop package adds the [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) provider without changing either CLI package or overriding your profile settings.
 
-The Linux provider is a normal `@mooling0602/dsh-cua-linux` plugin installed with its `lib/`, `locale/`, `src/` and native helpers under the payload. It uses DSH's shared `installCua` registration, per-application consent and `cua_run_code` (raw `cua` in the PTC preset). The provider serves only the logged-in Current Desktop. `listApps` and `findApps` return route-qualified `at-spi:` and `visual:` ids, and `getApp` accepts only those ids; there is no mode or interaction option and no Virtual Screen. AT-SPI provides accessible discovery, element actions and window-only XDG ScreenCast portal screenshots. Visual is best-effort: it matches fresh windows by title or app ID, uses one user-selected portal monitor stream per driver connection, and never proves application ownership or exact focus; desktop-entry artwork is presentation-only. Strict AT-SPI focus checks require a complete X11 EWMH session or a Wayland compositor advertising wlroots foreign-toplevel management with a matching seat; GNOME and KDE Wayland are not validated. `typeText`, `paste`, `scroll`, `drag`, `selectText`, `show`, `window.show` and `setInteraction` are not advertised. See the [provider documentation](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.md) for the full operation semantics.
+The Linux provider is a normal `@mooling0602/dsh-cua-linux` plugin installed with its `lib/`, `locale/`, `src/` and native helpers under the payload. It uses DSH's shared `installCua` registration and per-application consent.
+
+Agent Mode calls `tools.cua` inside `run_code`. To keep that interface in a custom PTC preset after upgrading, add or update this entry in the preset's `config.plugins`:
+
+```yaml
+- id: tool-cua
+  name: '@deepseek-ai/dsh-tool-cua'
+  config:
+    exposedTool: cua
+```
+
+Without `exposedTool: cua`, the plugin defaults to `cua_run_code`, the standalone tool used by Legacy mode. Chat and Minimal omit Computer use. If you copied Chat, also add the selected tool name to the native tool allowlist.
+
+The provider serves only the logged-in Current Desktop. `listApps` and `findApps` return route-qualified `at-spi:` and `visual:` ids, and `getApp` accepts only those ids; there is no mode or interaction option and no Virtual Screen. AT-SPI provides accessible discovery, element actions and window-only XDG ScreenCast portal screenshots. Visual is best-effort: it matches fresh windows by title or app ID, uses one user-selected portal monitor stream per driver connection, and never proves application ownership or exact focus; desktop-entry artwork is presentation-only. Strict AT-SPI focus checks require a complete X11 EWMH session or a Wayland compositor advertising wlroots foreign-toplevel management with a matching seat; GNOME and KDE Wayland are not validated. `typeText`, `paste`, `scroll`, `drag`, `selectText`, `show`, `window.show` and `setInteraction` are not advertised. See the [provider documentation](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.md) for the full operation semantics.
 
 The Linux provider exposes its capture preference through its own `cua-linux` config and the shared CUA client's Preferences section as **Save screen capture authorization** (`saveScreenCaptureAuthorization`, default false). Enabling it lets Portal persist the selected output through its opaque restore token in private local state; it does not bypass a prompt or grant input. Plugin defaults also supply a 30-second screenshot timeout, `indicator: true`, and no preview or virtual-screen fields. The provider registers no separate Linux skill: shared CUA delivers its guide through the shared `computer-use` skill with progressive disclosure, or inline when progressive disclosure is disabled or unavailable. System input remains explicit per call with `useSystemInput: true`; visual keyboard and pointer input is global best-effort `uinput`, and strict AT-SPI input verifies an authoritative foreground target before dispatch. `typeText` is unavailable on the Current Desktop; use AT-SPI `setValue` for editable controls.
 
-Packaging builds the plugin and both Rust helpers (`dsh-cua-atspi` and `dsh-cua-ui`) from the backend's `src/cua-linux/` layout. The plugin resolves the shared `@deepseek-ai/dsh-cua` provider already installed by DSH; its shared CUA dependency must match that provider version. The Nix derivation links the declared peers from the shared provider's pnpm tree. A writable copy of the shared provider applies two patches: `src/cua-linux-permissions-patch.mjs` adds the Linux permission observation to the host schema and its generated host, remote and client codecs, and `src/cua-linux-ui-patch.mjs` adds the Linux status card, Linux-specific permissions introduction, readiness and setup copy and the capture preference row bound to the external plugin's config, reading its labels from all eight plugin locales. Shared application consent, action schemas, tool code and the native protocol stay upstream. Because DSH settings forms write only volatile fields, `src/cua-linux-settings-patch.mjs` marks the plugin's capture field volatile in the build copy, reads its live value for the native `hello` frame, and adapts the plugin's installation check. The composition patch admits Linux to `ui-cua` and adds the `cua-linux` row to `cua-runtime` after `cua-windows`, with `agentPreset: ptc`.
+Packaging builds the plugin and both Rust helpers (`dsh-cua-atspi` and `dsh-cua-ui`) from the backend's `src/cua-linux/` layout. The plugin resolves the shared `@deepseek-ai/dsh-cua` provider already installed by DSH; its shared CUA dependency must match that provider version. The Nix derivation links the declared peers from the shared provider's pnpm tree. A writable copy of the shared provider applies two patches: `src/cua-linux-permissions-patch.mjs` adds the Linux permission observation to the host schema and its generated host, remote and client codecs, and `src/cua-linux-ui-patch.mjs` adds the Linux status card, Linux-specific permissions introduction, readiness and setup copy and the capture preference row bound to the external plugin's config, reading its labels from all eight plugin locales. Shared application consent, action schemas, tool code and the native protocol stay upstream. The plugin itself declares the capture preference volatile. The installation checks verify `hello` and subsequent `capturePolicy` frames on a reused connection and run the plugin's original installation test without modifying its source or tests. The composition patch admits Linux to `ui-cua` and adds the `cua-linux` row to `cua-runtime` after `cua-windows`.
 
 Before the plugin's installation check, `desktop-runtime-anchor.mjs --pack-manifest` converts `workspace:` ranges in the shared CUA copy to the versions and ranges that `pnpm pack` would publish. The check compares the plugin's Schemastery and Cordis ranges with that manifest. The original workspace and its dependency links stay unchanged.
 
@@ -286,7 +291,7 @@ Because of this, bumping the upstream version uses `package/nix/git/update.sh`; 
 Some version numbers in this package are recorded evidence rather than pins,
 and the update script deliberately leaves them alone:
 
-- The bundle version each patch was last verified against, in the headers of `desktop-shell-patch.mjs`, `desktop-window-glass.mjs`, `desktop-menu-locale.mjs` and `desktop-titlebar.mjs` (currently all `0.4.0-alpha.2`). Those are evidence, not pins: the anchors are re-checked against every new tree by the build itself, so the recorded version says which bundle the patch was last inspected against. Rewriting it automatically would claim a re-verification that never happened.
+- The bundle version each patch was last verified against, in the headers of `desktop-shell-patch.mjs`, `desktop-window-glass.mjs`, `desktop-menu-locale.mjs` and `desktop-titlebar.mjs` (currently all `0.4.1-alpha.1`). Those are evidence, not pins: the anchors are re-checked against every new tree by the build itself, so the recorded version says which bundle the patch was last inspected against. Rewriting it automatically would claim a re-verification that never happened.
 - The Electron, Node and libvips versions in note 5 of `desktop.nix`. The sharp
   crash was measured on those exact builds; the numbers are what makes the
   note checkable, and a bump here changes none of the measurements.

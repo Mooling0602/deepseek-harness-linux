@@ -12,6 +12,10 @@ on:
         description: Downstream release version to repair; defaults to the tracked version at the dispatched ref
         required: false
         type: string
+      artifacts:
+        description: Comma-separated CI artifact names to repair on an existing release (e.g. rpm-x64,rpm-arm64); leave blank for all
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -31,16 +35,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: true
       - name: Read pinned Node.js version
         id: node
         run: echo "version=$(jq -r .nodeVersion package/common/version.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
       - name: Copy release toolkit
         run: |
           toolkit="$RUNNER_TEMP/release-toolkit"
@@ -95,10 +100,12 @@ jobs:
       - name: Collect final packages from CI artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_INPUT_ARTIFACTS: ${{ inputs.artifacts }}
         run: |
           node "$RUNNER_TEMP/release-toolkit/collect-release-assets.mjs" \
             --sha "${{ steps.prepare.outputs.target_sha }}" \
             --version "${{ steps.prepare.outputs.version }}" \
+            --artifacts "$RELEASE_INPUT_ARTIFACTS" \
             --output "$RUNNER_TEMP/release-assets"
       - name: Ensure annotated release tag
         env:

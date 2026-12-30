@@ -27,8 +27,7 @@
 #      native sharp fork upstream uses has no arm64 build.
 #
 #   4. The packaging script reads the pinned upstream revision from the
-#      environment because a source archive has no .git, and the bwrap profile
-#      re-exposes an AppImage's /tmp mount inside the workspace-write sandbox.
+#      environment because a source archive has no .git.
 #
 # Requirements: a Linux host of the target architecture (x86_64 for x64,
 # aarch64 for arm64), the pinned Node version (with corepack), a Rust toolchain
@@ -152,19 +151,14 @@ patch_source() {
   # dsh tree: an app.asar archive in the upstream layout, the application
   # directory itself in this unpacked layout. Accept both so the packaged CLI
   # keeps finding resources/runtime.
-  node "$here/host-cli-patch.mjs" "$src/apps/desktop-host/src/cli.ts"
+  node "$here/host-cli-patch.mjs" "$src/apps/desktop-host/src/cli.ts" "$src/apps/desktop/cli/dsh"
 
   # Upstream's desktop packaging accepts linux-x64 only; the primary-runtime
   # lock and native/system packages already ship arm64.
   node "$here/linux-target-patch.mjs" "$src"
 
-  # AppImage serves the application from a read-only mount under /tmp, which
-  # workspace-write Bubblewrap replaces with a private tmpfs. Preserve the
-  # mount read-only when AppRun advertises it.
-  node "$here/appimage-mount-patch.mjs" "$src"
-
-  # DSH 0.4.0-rc.2 reads the build commit from .git. The pinned source archive
-  # has none, so accept the explicit revision override supplied below.
+  # DSH desktop packaging reads the build commit from .git. The pinned source
+  # archive has none, so accept the explicit revision override supplied below.
   node "$here/build-commit-patch.mjs" "$src"
 }
 
@@ -239,6 +233,7 @@ if [ "${DSH_PACKAGE_CUA:-1}" = "1" ]; then
   fi
   node --expose-internals "$here/cua-linux.mjs" "$out/linux-unpacked" \
     "$cua_dir" "$src/packages/computer-use/cua" "$work/cua-work" "$tsc"
+  node "$here/test-cua-permissions.mjs" "$app/dsh/node_modules/@deepseek-ai/dsh-cua"
 else
   echo "build-app: skipping the Linux Computer Use backend (DSH_PACKAGE_CUA=0)"
 fi

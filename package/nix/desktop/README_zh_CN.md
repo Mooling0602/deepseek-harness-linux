@@ -8,32 +8,40 @@
 的 Electron 外壳，重新打包以适配 Linux。上游只发布 Windows 与 macOS 安装包，
 本包为 `x86_64-linux` 与 `aarch64-linux` 产出等价的运行时目录树。
 
-当前版本：0.4.0-rc.2（跟随 [`deepseek-harness-git`](../git/README_zh_CN.md)）。
+当前版本：0.4.1-alpha.1（跟随 [`deepseek-harness-git`](../git/README_zh_CN.md)）。
 
 在仓库根目录执行 `nix run .#deepseek-harness-desktop`。如果不想克隆仓库，可以按 [Nix 指南](../README_zh_CN.md#免安装运行)直接运行发布版。
 
 ## 这是什么
 
-上游的桌面端是一个 Electron 应用，其打包流水线
-（`apps/desktop/scripts/`、`electron-builder`）只支持 `win-x64`、
-`mac-arm64`、`mac-x64`。这个限制完全位于打包层：
-`resolveDesktopBuildTarget` 会拒绝其他目标，且周边脚本会下载 Windows/macOS
-专用的签名与安装器工具。应用自身的运行时代码并不含 Linux 无法满足的平台假设。
+上游桌面打包支持 `linux-x64`、`win-x64`、`win-arm64`、`mac-x64` 和 `mac-arm64`。本仓库为发行版构建增加了 `linux-arm64` 目标。Nix 则独立装配两种 Linux 架构的桌面包，不运行 `electron-builder`。
 
 因此本包**只重做装配这一步**。它取用 `deepseek-harness-git` 已经构建好的应用（与上游构建产出的 `lib/`、`renderer/` 及 workspace 包同一份），配上 nixpkgs 的 Electron，写出 `app.getAppPath()`/`process.resourcesPath` 期望的资源目录树。上游源码文件完全不动、也不重新编译。除桌面版专用的自动电脑操作后端及内置插件接入外，安装阶段还会给打包后的桌面外壳打上几处 Linux 补丁（脚本位于仓库的 [`src/`](../../../src) 目录）：主进程 `resources/app/lib/main.js` 上的五处 shell 锚点由 `desktop-shell-patch.mjs` 应用，两处窗口毛玻璃由 `desktop-window-glass.mjs` 应用，两处菜单本地化由 `desktop-menu-locale.mjs` 应用；两个 preload 各由 `desktop-titlebar.mjs` 应用一处标题栏锚点（见下文）。
 
-产物行为与官方桌面版一致：启动本地 dsh 服务、打开桌面窗口，并从
-`resources/runtime/` 读取同一套 skill、pnpm 与 primary-runtime 负载。
+桌面应用启动本地 dsh 服务、打开桌面窗口，并从 `resources/runtime/` 读取技能、pnpm 和主运行时。发行版构建仅在 Linux x64 上应用上游的 [Electron 焦点补丁](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/apps/desktop/packaging/electron-focus-patch/patch.ts)。Nix 使用 nixpkgs 的另一份 Electron 构建，不套用这份针对特定二进制的补丁。后台嵌入网页接收输入或执行 `Page.bringToFront` 时，不能保证所有桌面环境都能保留原窗口的键盘焦点。
 
 ## Linux 自动电脑操作
 
 DSH 默认启用内置的「自动电脑操作」插件（`ui-cua.enabled` 默认为 `true`）。如需关闭，可前往「插件 → 内置插件设置 → 自动电脑操作」。Linux 桌面包会添加 [`cua-linux`](https://github.com/Mooling0602/dsh-cua-linux) 后端，不会修改两个 CLI 包，也不会覆盖你的个人配置。
 
-Linux 提供方是普通的 `@mooling0602/dsh-cua-linux` 插件，随 payload 安装其 `lib/`、`locale/`、`src/` 与原生 helper。它沿用 DSH 共享的 `installCua` 注册、逐应用授权与 `cua_run_code`（PTC 预设中为原始 `cua` 工具）。提供方只服务当前登录桌面。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 XDG ScreenCast portal 截图。Visual 是 best-effort：按标题或应用 ID 匹配新窗口，在每次驱动连接中使用用户选择的一个 portal 显示器串流，从不证明应用归属或精确焦点；桌面条目图标仅用于展示。严格的 AT-SPI 前台核验需要完整 X11 EWMH 会话，或广告 wlroots foreign-toplevel 管理并提供匹配 seat 的 Wayland 合成器；GNOME 与 KDE Wayland 尚未验证。`typeText`、`paste`、`scroll`、`drag`、`selectText`、`show`、`window.show` 与 `setInteraction` 不在能力声明中。完整操作语义见[提供方文档](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
+Linux 提供方是普通的 `@mooling0602/dsh-cua-linux` 插件，随 payload 安装其 `lib/`、`locale/`、`src/` 与原生 helper。它沿用 DSH 共享的 `installCua` 注册与逐应用授权。
+
+智能体模式在 `run_code` 中通过 `tools.cua` 调用电脑操作。升级后要在自定义 PTC 预设中保留这一入口，请在预设的 `config.plugins` 中添加或更新以下条目：
+
+```yaml
+- id: tool-cua
+  name: '@deepseek-ai/dsh-tool-cua'
+  config:
+    exposedTool: cua
+```
+
+如果不指定 `exposedTool: cua`，插件默认提供传统模式使用的独立工具 `cua_run_code`。聊天和极简模式不提供电脑操作。如果预设是从聊天模式复制的，还要把所选工具名加入原生工具白名单。
+
+提供方只服务当前登录桌面。`listApps` 与 `findApps` 返回带 `at-spi:` 或 `visual:` 路由前缀的 id，`getApp` 只接受这些 id；没有 mode 或 interaction 选项，也没有虚拟屏。AT-SPI 提供可访问应用发现、元素动作以及仅限窗口的 XDG ScreenCast portal 截图。Visual 是 best-effort：按标题或应用 ID 匹配新窗口，在每次驱动连接中使用用户选择的一个 portal 显示器串流，从不证明应用归属或精确焦点；桌面条目图标仅用于展示。严格的 AT-SPI 前台核验需要完整 X11 EWMH 会话，或广告 wlroots foreign-toplevel 管理并提供匹配 seat 的 Wayland 合成器；GNOME 与 KDE Wayland 尚未验证。`typeText`、`paste`、`scroll`、`drag`、`selectText`、`show`、`window.show` 与 `setInteraction` 不在能力声明中。完整操作语义见[提供方文档](https://github.com/Mooling0602/dsh-cua-linux/blob/main/src/cua-linux/README.zh.md)。
 
 Linux 提供方通过自己的 `cua-linux` 配置和共享 CUA 客户端的「偏好设置」区域暴露捕获偏好 **保存屏幕捕获授权**（`saveScreenCaptureAuthorization`，默认关闭）。启用后，Portal 可把所选的输出通过其不透明恢复令牌持久化到私有本地状态；它不会绕过选择器或授予输入权限。插件默认值还提供 30 秒截图超时、`indicator: true`，没有 preview 或 virtualScreen 字段。提供方不注册独立的 Linux 技能：共享 CUA 按渐进披露通过共享的 `computer-use` 技能传递指南，在渐进披露关闭或不可用时内联。系统输入仍需每次调用显式传入 `useSystemInput: true`；Visual 键盘和指针输入是全局 best-effort `uinput`，严格的 AT-SPI 输入会在派发前核验权威前台目标。当前桌面不提供 `typeText`；可编辑控件使用 AT-SPI `setValue`。
 
-打包从后端的 `src/cua-linux/` 布局构建插件和两个 Rust helper（`dsh-cua-atspi` 与 `dsh-cua-ui`）。插件解析 DSH 已安装的共享 `@deepseek-ai/dsh-cua` 提供方，并要求其共享 CUA 依赖版本与提供方一致。Nix 派生从共享提供方的 pnpm 树链接声明的 peer。共享提供方的可写副本应用两项补丁：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host schema 及其生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 加入 Linux 状态卡片、Linux 专用权限说明、就绪与设置文案，以及绑定到外部插件配置的捕获偏好行，并从插件全部八份 locale 读取标签。应用授权、操作参数 schema、工具代码与原生协议保持上游原样。由于 DSH 设置表单只写入 volatile 字段，`src/cua-linux-settings-patch.mjs` 会在构建副本中把插件的捕获字段标记为 volatile，在原生 `hello` 帧中读取当前值，并适配插件的安装检查。组合补丁允许 Linux 通过 `ui-cua`，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `agentPreset: ptc` 的 `cua-linux` 行。
+打包从后端的 `src/cua-linux/` 布局构建插件和两个 Rust helper（`dsh-cua-atspi` 与 `dsh-cua-ui`）。插件解析 DSH 已安装的共享 `@deepseek-ai/dsh-cua` 提供方，并要求其共享 CUA 依赖版本与提供方一致。Nix 派生从共享提供方的 pnpm 树链接声明的 peer。共享提供方的可写副本应用两项补丁：`src/cua-linux-permissions-patch.mjs` 把 Linux 权限观测加入 host schema 及其生成的 host、remote 与客户端编解码器；`src/cua-linux-ui-patch.mjs` 加入 Linux 状态卡片、Linux 专用权限说明、就绪与设置文案，以及绑定到外部插件配置的捕获偏好行，并从插件全部八份 locale 读取标签。应用授权、操作参数 schema、工具代码与原生协议保持上游原样。插件自身将捕获偏好声明为 volatile。安装检查会验证同一连接的 `hello` 和后续 `capturePolicy` 帧，并直接运行插件原有的安装测试，不改写其源码或测试。组合补丁允许 Linux 通过 `ui-cua`，并在 `cua-runtime` 分组中、`cua-windows` 之后加入 `cua-linux` 行。
 
 在插件安装检查前，`desktop-runtime-anchor.mjs --pack-manifest` 会把共享 CUA 副本清单中的 `workspace:` 声明转换为 `pnpm pack` 发布时使用的版本号或版本范围。安装检查会将插件声明的 Schemastery 和 Cordis 版本范围与该清单逐一比对。原始工作区和依赖链接保持不变。
 
@@ -239,7 +247,7 @@ resources/icon.png                          窗口/任务栏图标
 
 本包中有一些版本号是**记录下来的证据**而非 pin，更新脚本故意不碰它们：
 
-- 每个补丁最后一次人工核对时所在的 bundle 版本，位于 `desktop-shell-patch.mjs`、`desktop-window-glass.mjs`、`desktop-menu-locale.mjs` 与 `desktop-titlebar.mjs` 的文件头（当前均为 `0.4.0-alpha.2`）。它们是**证据**而非 pin：锚点是否仍然有效，由构建针对每一棵新目录树重新检查，所以记录的数字说明补丁最后一次针对哪个 bundle 复核。自动改写它等于声称做过一次并未发生的复核。
+- 每个补丁最后一次人工核对时所在的 bundle 版本，位于 `desktop-shell-patch.mjs`、`desktop-window-glass.mjs`、`desktop-menu-locale.mjs` 与 `desktop-titlebar.mjs` 的文件头（当前均为 `0.4.1-alpha.1`）。它们是**证据**而非 pin：锚点是否仍然有效，由构建针对每一棵新目录树重新检查，所以记录的数字说明补丁最后一次针对哪个 bundle 复核。自动改写它等于声称做过一次并未发生的复核。
 - `desktop.nix` 第 5 条注释里的 Electron、Node 与 libvips 版本。sharp 的崩溃是在
   那几个确切构建上测出来的；正是这些数字让这段注释可以被核对，而版本升级不会
   改变其中任何一项测量结果。

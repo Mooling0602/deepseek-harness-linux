@@ -5,7 +5,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import {
-  downloadToFile, githubList, githubRepository, githubToken, parseArgs, requiredOption, sha256File,
+  downloadToFile, githubJson, githubList, githubRepository, githubToken, parseArgs, requiredOption, sha256File,
 } from './lib.mjs'
 
 const options = parseArgs(process.argv.slice(2))
@@ -39,6 +39,23 @@ function listRegularFiles(directory) {
   return files
 }
 
+// A full rebuild can produce different bytes for unrelated, already published
+// packages. Narrow repairs by name, never by run: check every selected copy.
+const requested = new Set()
+if (options.artifacts) {
+  if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') {
+    throw new Error('artifact selection is only valid for manual repairs')
+  }
+  for (const name of options.artifacts.split(',').map(value => value.trim())) {
+    if (!ARTIFACT_NAME.test(name)) throw new Error(`invalid final artifact name: ${JSON.stringify(name)}`)
+    requested.add(name)
+  }
+  const release = await githubJson(`/repos/${repository}/releases/tags/${encodeURIComponent(version)}`, { token, allow404: true })
+  if (release?.tag_name !== version || release.draft) {
+    throw new Error(`targeted repair requires an existing published release for ${version}`)
+  }
+}
+
 const runs = await githubList(
   `/repos/${repository}/actions/workflows/packages.yml/runs?head_sha=${encodeURIComponent(sha)}`,
   { token, arrayKey: 'workflow_runs' },
@@ -63,6 +80,7 @@ try {
     for (const artifact of artifacts.sort((left, right) => left.id - right.id)) {
       const nameMatch = ARTIFACT_NAME.exec(artifact.name)
       if (nameMatch === null) continue
+      if (requested.size && !requested.has(artifact.name)) continue
       if (artifact.expired) {
         console.log(`release: skipping expired artifact ${artifact.name} from run #${run.id}`)
         continue
@@ -105,5 +123,8 @@ try {
   rmSync(temporary, { recursive: true, force: true })
 }
 
+const available = new Set([...collected.values()].map(item => item.artifact))
+const missing = [...requested].filter(name => !available.has(name))
+if (missing.length) throw new Error(`requested artifacts unavailable for ${sha}: ${missing.join(', ')}`)
 if (collected.size === 0) throw new Error(`no final package artifacts are available for ${sha}`)
 console.log(`release: collected ${collected.size} final package artifact(s) for ${sha}`)

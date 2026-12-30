@@ -1,10 +1,10 @@
-// Shared between the distro and Nix Desktop packagers: teach the 0.4.0-alpha.2
-// @deepseek-ai/dsh-web-app bundle to host the Linux Computer Use provider.
+// Both distro and Nix Desktop packagers patch @deepseek-ai/dsh-web-app
+// to host the Linux Computer Use provider.
 //
 // The upstream cua.patch.yml has no Linux platform entry and its CUA rows live
 // in the cua-runtime group owned by ui-cua's cuaEnabled setting. Packaging
 // admits Linux to ui-cua and inserts one cua-linux row beside cua-windows.
-// Computer use stays off until the user enables it in Built-in plugin settings.
+// ui-cua is enabled by default. Each agent preset controls access to Computer Use.
 import assert from 'node:assert/strict'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,8 +20,6 @@ const windowsRow = `        - id: cua-windows
           name: '@deepseek-ai/dsh-cua-windows'
           inject: [cuaEnabled]
           disabled: !!js process.platform !== 'win32'
-          config:
-            agentPreset: ptc
 `
 
 /**
@@ -57,8 +55,6 @@ export function applyCuaLinuxComposition(webApp, plugin) {
           name: '${pluginName}'
           inject: [cuaEnabled]
           disabled: !!js process.platform !== 'linux'
-          config:
-            agentPreset: ptc
 `
   source = source.replace(upstreamUiGate, linuxUiGate)
   source = source.replace(windowsRow, windowsRow + linuxRow)
@@ -83,7 +79,7 @@ function disabledOnThisPlatform(entry) {
   return Boolean(value)
 }
 
-/** Prove the composed rows use the 0.4.0-alpha.2 runtime group and admit Linux. */
+/** Prove the composed rows use the upstream runtime group and admit Linux. */
 export function assertLinuxCuaRows(rows, plugin) {
   assert.ok(Array.isArray(rows), 'cua-linux: composed entries are not an array')
   const uiRows = rows.filter(row => row.id === 'ui-cua')
@@ -114,8 +110,7 @@ export function assertLinuxCuaRows(rows, plugin) {
   assert.ok(!linuxRow.inject.includes('cuaInputPreference'),
     'cua-linux: cua-linux row still injects the retired cuaInputPreference gate')
   assert.equal(disabledOnThisPlatform(linuxRow), false, 'cua-linux: cua-linux row is disabled on Linux')
-  assert.equal(linuxRow.config?.agentPreset, 'ptc')
-  assert.ok(!Object.hasOwn(linuxRow.config ?? {}, 'screenshotTimeoutMs'),
-    'cua-linux: screenshotTimeoutMs should come from the Linux provider default')
+  assert.ok(!Object.hasOwn(linuxRow, 'config'),
+    'cua-linux: cua-linux row must omit config to use provider defaults')
   return { uiRow: uiRows[0], group, linuxRow }
 }

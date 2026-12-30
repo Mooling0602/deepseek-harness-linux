@@ -31,7 +31,7 @@
  * re-applies the attribute whenever the welcome view rerenders the row.
  *
  * Both files are compiled bundles, and the anchors below were verified against
- * 0.4.0-alpha.2. They are checked to occur exactly once, and each rewritten
+ * 0.4.1-alpha.1. They are checked to occur exactly once, and each rewritten
  * file is parsed with `node --check` after it is rewritten.
  */
 import { spawnSync } from "node:child_process"

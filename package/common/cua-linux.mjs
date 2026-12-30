@@ -2,15 +2,13 @@
 // Wire the plugin-driven Linux Computer Use provider into the assembled
 // Desktop runtime.
 //
-// DSH 0.4.0-alpha.2 keeps the shared Computer Use executor and the cua-runtime
-// group in @deepseek-ai/dsh-web-app. Linux support is now a separate provider
+// DSH keeps the shared Computer Use executor and the cua-runtime group
+// in @deepseek-ai/dsh-web-app. Linux support is a separate provider
 // package, @mooling0602/dsh-cua-linux, built from <backend-repo>/src/cua-linux.
 // This script:
 //
 //   1. Compiles a clean copy of that provider's TypeScript and Cargo sources.
-//      The packaged settings UI writes saveScreenCaptureAuthorization without
-//      remounting the provider, so its build copy marks that one field volatile
-//      and unwraps the reference in the native hello frame. The provider's
+//      Verify the provider's live capture policy without editing it. The provider's
 //      compiled lib/, src/, locale/, manifest and both real helper binaries go
 //      into the runtime's node_modules/@mooling0602/dsh-cua-linux.
 //   2. Teaches the installed shared CUA provider to accept the Linux driver's
@@ -41,9 +39,7 @@ import {
   applyCuaLinuxPermissions, assertCuaLinuxPermissions,
 } from '../../src/cua-linux-permissions-patch.mjs'
 import { applyCuaLinuxUi, assertCuaLinuxUi, cuaLinuxLanguages } from '../../src/cua-linux-ui-patch.mjs'
-import {
-  applyCuaLinuxSettingsSource, assertCuaLinuxSettingsBuilt, assertCuaLinuxSettingsSource,
-} from '../../src/cua-linux-settings-patch.mjs'
+import { checkCaptureChannel, checkCaptureSource } from '../../src/check-cua-linux-settings.mjs'
 
 const [appArg, repositoryArg, sourcePackageArg, workArg, tscArg] = process.argv.slice(2)
 if (appArg === undefined || repositoryArg === undefined || sourcePackageArg === undefined || workArg === undefined || tscArg === undefined) {
@@ -89,14 +85,13 @@ assert.equal(pluginSourceManifest.dependencies?.[sharedName], providerManifest.v
   `cua-linux: backend ${pluginSourceManifest.version} targets ${pluginSourceManifest.dependencies?.[sharedName] ?? 'no shared CUA version'}, but this app installs ${providerManifest.version}`)
 
 // 1. Compile a clean, build-only copy of the external provider.
+checkCaptureSource(pluginSource)
 const pluginBuild = join(work, 'cua-plugin-build')
 rmSync(pluginBuild, { recursive: true, force: true })
 mkdirSync(join(pluginBuild, 'node_modules', '@deepseek-ai'), { recursive: true })
 for (const name of ['package.json', 'tsconfig.json']) copyFileSync(join(pluginSource, name), join(pluginBuild, name))
 cpSync(join(pluginSource, 'src'), join(pluginBuild, 'src'), { recursive: true })
 cpSync(join(pluginSource, 'locale'), join(pluginBuild, 'locale'), { recursive: true })
-applyCuaLinuxSettingsSource(join(pluginBuild, 'src'))
-assertCuaLinuxSettingsSource(join(pluginBuild, 'src'))
 symlinkSync(sourcePackage, join(pluginBuild, 'node_modules', '@deepseek-ai', 'dsh-cua'), 'dir')
 symlinkSync(cordisPeer, join(pluginBuild, 'node_modules', '@deepseek-ai', 'cordis'), 'dir')
 symlinkSync(schemasteryPeer, join(pluginBuild, 'node_modules', '@deepseek-ai', 'schemastery'), 'dir')
@@ -107,7 +102,7 @@ assert.equal(typeof compiledManifest.main, 'string', 'cua-linux: plugin manifest
 assert.ok(existsSync(join(pluginBuild, compiledManifest.main)), `cua-linux: TypeScript did not produce ${compiledManifest.main}`)
 assert.ok(existsSync(join(pluginBuild, 'lib', 'index.js')), 'cua-linux: TypeScript did not produce lib/index.js')
 assert.ok(existsSync(join(pluginBuild, 'lib', 'types', 'index.d.ts')), 'cua-linux: TypeScript did not produce lib/types/index.d.ts')
-assertCuaLinuxSettingsBuilt(join(pluginBuild, 'lib'))
+await checkCaptureChannel(pluginBuild)
 
 // 2. Build the native helper. Both executables live directly in bin/, where
 //    the provider's default helper path and the driver's sibling UI lookup
@@ -156,6 +151,8 @@ applyCuaLinuxPermissions(provider)
 applyCuaLinuxUi(provider, pluginLocale)
 assertCuaLinuxPermissions(provider)
 assertCuaLinuxUi(provider, pluginLocale)
+// Use the same unmodified, offline install check as the Nix package.
+execFileSync(process.execPath, ['--expose-internals', join(repository, 'tests/test.mjs'), backend], { stdio: 'inherit' })
 
 // 5. Admit ui-cua and the provider to the installed web-app bundle.
 applyCuaLinuxComposition(webApp, plugin)

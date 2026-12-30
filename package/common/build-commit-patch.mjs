@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Carry the pinned upstream revision into artifacts built from a source archive.
 //
-// DSH 0.4.0-rc.2 records the checkout commit in desktop artifacts. Its
-// package-target reads it with `git rev-parse` from the repository root, but a
-// distribution build starts from the pinned GitHub tarball, which has no .git.
+// DSH records the checkout commit in desktop artifacts. Its package-target
+// reads it with `git rev-parse` from the repository root, but a distribution
+// build starts from the pinned GitHub tarball, which has no .git.
 // Use the explicit environment override understood by upstream's resolver when
 // build-app.sh supplies it, and keep the upstream git-based behavior otherwise.
 //
